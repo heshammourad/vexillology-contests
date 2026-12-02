@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server",
     "build": "cd react-ui/ && npm install && npm run build",
+    "dev": "nodemon -L --exec \"node --env-file=.env server\" --signal SIGTERM",
     "heroku": "nodemon -L --exec \"heroku local\" --signal SIGTERM -- --port 5000",
     "prepare": "husky",
     "dump-schema": "node --env-file-if-exists=.env server/db/dumpSchema.js"

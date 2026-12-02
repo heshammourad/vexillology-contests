@@ -20,6 +20,7 @@ In dev, the React dev server (port 3000) proxies API calls to the Express server
 - `npm install` — install server deps
 - `npm start` — start the Express server (`node server`)
 - `npm run build` — installs and builds the React UI (`cd react-ui && npm install && npm run build`); this is what Heroku runs
+- `npm run dev` — run the server with nodemon, loading `.env` with Node's `--env-file` (no Heroku CLI needed). Use this for day-to-day development: under Node 26, Heroku CLI 11.8.1 can crash `heroku local` with `ERR_INVALID_STATE` on its own `autoupdate.log`
 - `npm run heroku` — run via `heroku local` with nodemon, for testing Procfile/env behavior locally
 
 ### react-ui
