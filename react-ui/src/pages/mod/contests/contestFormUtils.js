@@ -8,8 +8,10 @@ import format from 'date-fns/format';
 import getDate from 'date-fns/getDate';
 import isAfter from 'date-fns/isAfter';
 import isBefore from 'date-fns/isBefore';
+import isValid from 'date-fns/isValid';
 import parseISO from 'date-fns/parseISO';
 import startOfMonth from 'date-fns/startOfMonth';
+import subMinutes from 'date-fns/subMinutes';
 
 const MONTH_FORMAT = 'yyyy-MM';
 // The value format of a datetime-local input.
@@ -47,6 +49,55 @@ export const toDatetimeLocalValue = (timestamp) => (timestamp ? format(new Date(
 // would let the database reinterpret it in its own timezone; an ISO string keeps what the
 // moderator sees as what gets stored.
 export const toIsoString = (datetimeLocalValue) => (datetimeLocalValue ? parseISO(datetimeLocalValue).toISOString() : '');
+
+// Contest announcements name days in this time zone, and the default schedule's boundaries
+// are midnight here (see server/contestSchedule.js).
+const SCHEDULE_TIME_ZONE = 'America/New_York';
+const easternDay = new Intl.DateTimeFormat('en-US', {
+  timeZone: SCHEDULE_TIME_ZONE,
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+});
+const easternTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: SCHEDULE_TIME_ZONE,
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const easternHourMinute = new Intl.DateTimeFormat('en-US', {
+  timeZone: SCHEDULE_TIME_ZONE,
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const isEasternMidnight = (date) => easternHourMinute.format(date) === '00:00';
+
+const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
+
+/**
+ * Describes a schedule field's value as the day an announcement would name. A window that
+ * closes at midnight closes at the end of the day before, which is easy to get wrong when
+ * copying a "deadline is Wednesday 16th" announcement into the form.
+ *
+ * @param {string} field - A key of SCHEDULE_FIELDS.
+ * @param {string} value - The field's datetime-local value.
+ * @returns {string|null}
+ */
+export const getScheduleHint = (field, value) => {
+  const date = value ? parseISO(value) : null;
+  if (!date || !isValid(date)) {
+    return null;
+  }
+  const closes = CLOSING_FIELDS.includes(field);
+  if (isEasternMidnight(date)) {
+    return closes
+      ? `Closes at the end of ${easternDay.format(subMinutes(date, 1))} (ET).`
+      : `Opens at the start of ${easternDay.format(date)} (ET).`;
+  }
+  return `${closes ? 'Closes' : 'Opens'} ${easternDay.format(
+    date,
+  )} at ${easternTime.format(date)} ET.`;
+};
 
 /**
  * Checks that the submission/vote windows are in order and, once the month's bounds are
