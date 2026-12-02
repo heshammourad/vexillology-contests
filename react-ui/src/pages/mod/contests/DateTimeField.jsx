@@ -3,10 +3,11 @@ import TextField from '@mui/material/TextField';
 import PropTypes from 'prop-types';
 
 /**
- * A required date-and-time input in the browser's timezone, showing its error message if any.
+ * A required date-and-time input in the browser's timezone, showing its error message if any,
+ * or else its hint.
  */
 function DateTimeField({
-  error, label, onChange, value,
+  error, hint, label, onChange, value,
 }) {
   return (
     <TextField
@@ -17,7 +18,7 @@ function DateTimeField({
       onChange={(e) => onChange(e.target.value)}
       InputLabelProps={{ shrink: true }}
       error={!!error}
-      helperText={error}
+      helperText={error || hint}
       InputProps={
         error
           ? { endAdornment: <ErrorOutlineIcon color="error" fontSize="small" /> }
@@ -30,6 +31,7 @@ function DateTimeField({
 
 DateTimeField.propTypes = {
   error: PropTypes.string,
+  hint: PropTypes.string,
   label: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   value: PropTypes.string.isRequired,
@@ -37,6 +39,7 @@ DateTimeField.propTypes = {
 
 DateTimeField.defaultProps = {
   error: null,
+  hint: null,
 };
 
 export default DateTimeField;

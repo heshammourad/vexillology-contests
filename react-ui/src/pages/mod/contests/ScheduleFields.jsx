@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import PropTypes from 'prop-types';
 
 import DateTimeField from './DateTimeField';
+import { getScheduleHint } from './contestFormUtils';
 
 // Field name -> label, in display order.
 export const SCHEDULE_FIELDS = {
@@ -30,6 +31,7 @@ function ScheduleFields({ errors, onChange, values }) {
           value={values[field]}
           onChange={(value) => onChange(field, value)}
           error={errors[field]}
+          hint={getScheduleHint(field, values[field])}
         />
       ))}
     </Box>
