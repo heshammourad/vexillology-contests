@@ -170,8 +170,8 @@ exports.getPreviousContest = async (date, excludeId = null) => db.select(
 /**
  * Finds the regular contest immediately following the given month, if any - used to make
  * sure a contest's voting doesn't run past the point the next contest opens submissions.
- * Year-end contests are left out: Best of Year's submission window overlaps December's
- * contest by design, since its entries are seeded rather than submitted.
+ * Year-end contests are left out: Best of Year has no submission window, since its entries
+ * are seeded rather than submitted.
  *
  * @param {string} date
  * @param {string} [excludeId] - A contest id to exclude from the search (e.g. when editing).
