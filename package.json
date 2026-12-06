@@ -5,9 +5,10 @@
   "scripts": {
     "start": "node server",
     "build": "cd react-ui/ && npm install && npm run build",
+    "dev": "nodemon -L --exec \"node --env-file=.env server\" --signal SIGTERM",
     "heroku": "nodemon -L --exec \"heroku local\" --signal SIGTERM -- --port 5000",
     "prepare": "husky",
-    "dump-schema": "node server/db/dumpSchema.js"
+    "dump-schema": "node --env-file-if-exists=.env server/db/dumpSchema.js"
   },
   "cacheDirectories": [
     "node_modules",
@@ -17,6 +18,7 @@
     "axios": "^1.20.0",
     "cors": "^2.8.5",
     "date-fns": "^2.29.3",
+    "date-fns-tz": "^2.0.1",
     "express": "^4.22.1",
     "express-rate-limit": "^6.7.0",
     "firebase-admin": "^12.0.0",

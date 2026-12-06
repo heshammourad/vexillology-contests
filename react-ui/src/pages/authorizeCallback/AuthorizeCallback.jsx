@@ -27,6 +27,27 @@ const retrieveAccessTokens = async (code) => {
   return tokens;
 };
 
+/**
+ * Resolve a path from the login state against this site, so only a path on this origin is
+ * returned. Anything else, or a path that isn't a string, falls back to the home page.
+ */
+const toSameOriginPath = (path) => {
+  if (typeof path !== 'string') {
+    return '/';
+  }
+
+  try {
+    const { origin } = window.location;
+    const url = new URL(path, origin);
+    if (url.origin !== origin) {
+      return '/';
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch (e) {
+    return '/';
+  }
+};
+
 function AuthorizeCallback() {
   const [searchParams] = useSearchParams();
   const [errorMessage, setErrorMessage] = useState(null);
@@ -37,6 +58,11 @@ function AuthorizeCallback() {
 
   const { code, error, state } = Object.fromEntries(searchParams);
   const getStateValues = () => {
+    // Only trust state this browser created: no nonce means no login was started here
+    if (!nonce) {
+      return null;
+    }
+
     try {
       return JSON.parse(window.atob(state))[nonce];
     } catch (e) {
@@ -44,7 +70,8 @@ function AuthorizeCallback() {
     }
   };
   const stateValues = getStateValues();
-  const { redirectPath = '/', ...scrollState } = stateValues || {};
+  const { redirectPath: statePath, ...scrollState } = stateValues || {};
+  const redirectPath = toSameOriginPath(statePath);
 
   const redirect = (routerState) => {
     navigate(redirectPath, { replace: true, state: routerState });
