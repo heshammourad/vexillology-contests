@@ -3,25 +3,16 @@ import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isAfter from 'date-fns/isAfter';
 import isBefore from 'date-fns/isBefore';
 import isValid from 'date-fns/isValid';
 import parseISO from 'date-fns/parseISO';
-import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 
-import { FormattedContent, ProtectedRoute } from '../../../components';
+import { ProtectedRoute } from '../../../components';
 import { postData } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
@@ -30,6 +21,9 @@ import DateTimeField from '../contests/DateTimeField';
 import FormStatusAlert from '../contests/FormStatusAlert';
 import PromptField from '../contests/PromptField';
 import { toDatetimeLocalValue, toIsoString } from '../contests/contestFormUtils';
+
+import CandidatesTable from './CandidatesTable';
+import StartedContest from './StartedContest';
 
 const PATH = '/mod/bestOfYear';
 
@@ -45,10 +39,6 @@ const pacificTime = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
   timeZoneName: 'short',
-});
-const localTime = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'full',
-  timeStyle: 'short',
 });
 
 const toDate = (datetimeLocalValue) => {
@@ -93,102 +83,6 @@ const getVoteErrors = ({ voteStart, voteEnd }, data) => {
     errors.voteEnd = `Can't be after "${data.nextContestName}"'s submissions open.`;
   }
   return errors;
-};
-
-function CandidatesTable({ candidates, showInContest }) {
-  if (!candidates.length) {
-    return (
-      <Typography color="text.secondary">
-        No candidates yet. They come from this year&apos;s contests once their
-        results are certified.
-      </Typography>
-    );
-  }
-  return (
-    <TableContainer component={Paper}>
-      <Table size="small" aria-label="Best of Year candidates">
-        <TableHead>
-          <TableRow>
-            <TableCell>Entry</TableCell>
-            <TableCell>User</TableCell>
-            <TableCell>Contest</TableCell>
-            <TableCell align="right">Average</TableCell>
-            {showInContest && <TableCell>In contest</TableCell>}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {candidates.map(
-            ({
-              average, contestName, entryId, entryName, inContest, user,
-            }) => (
-              <TableRow key={entryId}>
-                <TableCell>{entryName}</TableCell>
-                <TableCell>{`u/${user}`}</TableCell>
-                <TableCell>{contestName}</TableCell>
-                <TableCell align="right">{average}</TableCell>
-                {showInContest && (
-                <TableCell>{inContest ? 'Yes' : 'No'}</TableCell>
-                )}
-              </TableRow>
-            ),
-          )}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  );
-}
-
-CandidatesTable.propTypes = {
-  candidates: PropTypes.arrayOf(
-    PropTypes.shape({
-      average: PropTypes.string,
-      contestName: PropTypes.string,
-      entryId: PropTypes.string.isRequired,
-      entryName: PropTypes.string,
-      inContest: PropTypes.bool,
-      user: PropTypes.string,
-    }),
-  ).isRequired,
-  showInContest: PropTypes.bool.isRequired,
-};
-
-function StartedContest({ contest }) {
-  const {
-    entryCount, id, name, prompt, voteEnd, voteStart,
-  } = contest;
-  return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-      <Typography component="h2" variant="h6" gutterBottom>
-        <Link component={RouterLink} to={`/contests/${id}`}>
-          {name}
-        </Link>
-        {' has been started'}
-      </Typography>
-      <Typography>
-        {`Voting opens: ${localTime.format(
-          new Date(voteStart),
-        )}`}
-      </Typography>
-      <Typography>
-        {`Voting closes: ${localTime.format(
-          new Date(voteEnd),
-        )}`}
-      </Typography>
-      <Typography sx={{ mb: 2 }}>{`Entries: ${entryCount}`}</Typography>
-      {prompt && <FormattedContent content={prompt} isMarkdown />}
-    </Paper>
-  );
-}
-
-StartedContest.propTypes = {
-  contest: PropTypes.shape({
-    entryCount: PropTypes.number,
-    id: PropTypes.string.isRequired,
-    name: PropTypes.string,
-    prompt: PropTypes.string,
-    voteEnd: PropTypes.string,
-    voteStart: PropTypes.string,
-  }).isRequired,
 };
 
 /**
