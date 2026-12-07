@@ -114,9 +114,13 @@ Then add `autopilot` and `needs-input`, and stop.
     the stack bottom up on that branch. Commit the lowest PR's changes first, push, and create
     that PR's branch at the commit with `gh api
     repos/heshammourad/vexillology-contests/git/refs -f ref=refs/heads/<branch> -f sha=<commit>`.
-    Repeat for each PR between it and the top one, then commit the top PR's changes and push. Creating a new branch
-    this way, in the run that opens the stack, is the only exception to pushing only to your own
-    branch. Never use `gh api` to update a branch that already exists.
+    Repeat for each PR between it and the top one, then commit the top PR's changes and push. Your
+    own branch ends up holding every PR's commits, and each lower branch stops at its own PR's
+    last commit. Creating a new branch this way, in the run that opens the stack, is the only
+    exception to pushing only to your own branch. Never use `gh api` to update a branch that
+    already exists. If the branch you're about to create already exists, don't create it under
+    another name: open the PRs you have so far, comment on the issue saying which branch was in
+    the way, add `needs-input`, and stop.
   - Only the last PR carries `Closes #N`. The others say `Part of #N`, and every body names its
     place in the stack with links (`1 of 2: #M → #M2`). Hesham merges them bottom up.
 - **Once a stack is open, each run works on one PR in it**: the one it was started from.
