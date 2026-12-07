@@ -20,7 +20,10 @@ const getQualification = (isTopThree, isTopContestantBest) => {
   if (isTopThree && isTopContestantBest) {
     return 'Both';
   }
-  return isTopThree ? 'Top 3' : 'Best flag';
+  if (isTopThree) {
+    return 'Top 3';
+  }
+  return isTopContestantBest ? 'Best flag' : '—';
 };
 
 function CandidatesTable({ candidates, showInContest }) {
