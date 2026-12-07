@@ -78,7 +78,8 @@ jobs:
             - Correctness bugs: logic errors, edge cases, and failure scenarios
               a reviewer would actually flag.
             - Conformance to the "Code standards" section of CLAUDE.md: one
-              component per file, date-fns over hand-rolled date code, DRY
+              component per file, date-fns and lodash only where they beat
+              standard JS (flag misuse either way), DRY
               (including reuse of existing helpers), names that say what the
               thing is, and no new `eslint-disable`. These are the repo owner's
               standing review rules, so flag every violation in the diff, even
