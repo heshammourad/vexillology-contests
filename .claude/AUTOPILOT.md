@@ -110,10 +110,33 @@ Then add `autopilot` and `needs-input`, and stop.
     every PR builds and passes CI on its own.
   - Base the first PR on `master` and each later one on the branch before it. Open them all in the
     same run (hard rule 1), and label each `autopilot`.
+  - Your run's own branch holds the top PR, and `git-push.sh` pushes only there (see below). Build
+    the stack bottom up on that branch. Commit the lowest PR's changes first, push, and create
+    that PR's branch at the commit with `gh api
+    repos/heshammourad/vexillology-contests/git/refs -f ref=refs/heads/<branch> -f sha=<commit>`.
+    Repeat for each PR between it and the top one, then commit the top PR's changes and push. Your
+    own branch ends up holding every PR's commits, and each lower branch stops at its own PR's
+    last commit. Creating a new branch this way, in the run that opens the stack, is the only
+    exception to pushing only to your own branch. Never use `gh api` to update a branch that
+    already exists. If the branch you're about to create already exists, don't create it under
+    another name. Open a draft PR for your own branch (hard rule 1), comment on the issue saying
+    which branch was in the way, add `needs-input`, and stop.
   - Only the last PR carries `Closes #N`. The others say `Part of #N`, and every body names its
     place in the stack with links (`1 of 2: #M → #M2`). Hesham merges them bottom up.
-  - When review changes a lower PR, merge its branch into each branch above it and push those
-    too. Never rebase or force-push.
+- **Once a stack is open, each run works on one PR in it**: the one it was started from.
+  - **You can push only to that PR's branch.** `git-push.sh origin HEAD` writes whatever HEAD
+    points at to that branch, even when you have another branch checked out. Before every push,
+    check that HEAD is your own branch and that the push only adds commits to it. Never commit on
+    another PR's branch, and never move one any other way.
+  - **Changes only flow up the stack.** If a lower branch ever contains all of an upper PR's
+    commits, GitHub marks the upper PR merged and closes it, and it can't be reopened. That
+    happened to #612 when a run on #617 merged #617 into #612's branch and pushed the result.
+  - **On any PR above the bottom, merge the branch below first** if it has commits yours doesn't
+    (`git merge origin/<branch below>`), before your own changes. Never rebase or force-push.
+  - **A run on a lower PR** pushes its changes there and stops. Its reply says which PRs above
+    still need `@claude` to merge the change in.
+  - **A request on an upper PR that changes a lower one**: make only your own PR's part. The
+    reply lists what has to be asked for on the lower PR, and on which PR.
 - Before pushing, run these, and make sure all of them pass:
 
   - `npx eslint server --max-warnings=0`
@@ -135,9 +158,13 @@ Then add `autopilot` and `needs-input`, and stop.
   - **After merge**: what wrap-up will check on staging
 - Update CLAUDE.md in the same PR when the change makes any of it untrue.
 - **Update the tracker in the same action.** Edit only that issue's line, adding
-  `_(PR #M open: <one line>)_`, or for a stack `_(PRs #M, #M2 open: <one line>)_`. Read the body with `gh issue view T --json body --jq .body`,
-  change that line, and write it back with `gh issue edit T --body-file`. Then re-read the body and
-  diff it against what you read: every other line must be byte-identical.
+  `_(PR #M open: <one line>)_`, or for a stack `_(PRs #M, #M2 open: <one line>)_`. Read the body
+  with `gh issue view T --json body | jq -j .body > "$RUNNER_TEMP/body.md"` (outside the
+  checkout, so it can't be committed), change that line, and write it back with
+  `gh issue edit T --body-file "$RUNNER_TEMP/body.md"`. Then re-read the body the same way and diff it
+  against what you read: every other line must be byte-identical. Use `jq -j`, not `--jq .body`:
+  `--jq` adds a trailing newline, which gets written back and piles up at the end of the body with
+  every edit.
 - End your commits and the PR body with the attribution lines that CLAUDE.md's environment
   specifies.
 
