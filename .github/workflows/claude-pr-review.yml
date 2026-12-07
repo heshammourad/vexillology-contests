@@ -88,9 +88,10 @@ jobs:
               duplicated logic, or code that could be simpler without changing
               behavior.
             - PR size: count changed lines (additions + deletions) with
-              `gh pr view <PR NUMBER> --json files`, leaving out lockfiles
-              (`package-lock.json`) and `server/db/schema.sql`, and judge it by
-              Code standards rule 4, which is a guideline, not a limit. Over
+              `gh pr view <PR NUMBER> --json files`, counting code only: leave
+              out Markdown files (`*.md`), lockfiles (`package-lock.json`) and
+              `server/db/schema.sql`. Judge the count by Code standards rule
+              4, which is a guideline, not a limit. Over
               about 400, flag it at the top of the comment only if a split
               would make it easier to review; from about 600, unless splitting
               would be too cumbersome. Then suggest how to split it into a
