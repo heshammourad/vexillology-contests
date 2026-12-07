@@ -117,7 +117,7 @@ Moderation logic follows the rules in the paragraph above. A function that alrea
 
 - `contests_summary` (**materialized view**) — the core scoring aggregate: per-entry vote count/average and rank (overall and within category), counting only valid ballots, for contests whose voting has ended. This is **not** auto-refreshed by a trigger — the app calls `refreshContestsSummaryView()` (`server/db/queries.js`) which tries `REFRESH MATERIALIZED VIEW CONCURRENTLY` and falls back to a blocking `REFRESH` if that fails (e.g. no unique index yet). Called from `manageContest.js` after moderator actions like certifying results.
 - `annual_standings` — per-user leaderboard for the current calendar year, summed/averaged from `contests_summary`, broken out by month.
-- `best_of_year` — each top-30 annual-standings user's single best entry of the year, plus every contest's top-3 finishers; feeds the "Best of Year" contest.
+- `best_of_year` — each top-30 annual-standings user's single best entry of the year, plus every contest's top-3 finishers; feeds the "Best of Year" contest. Fixed to the current calendar year (`now()`), so the moderator Best of Year page (`/mod/bestOfYear`, `server/api/bestOfYear/`) only handles the current year.
 - `hall_of_fame` — all-time list of first-place finishers per contest (from `contest_entries.rank = 1`, or from `contests_summary` for `local_voting` contests), used by the Hall of Fame page.
 
 **Key functions (called from `server/db/`):**
@@ -126,7 +126,7 @@ Moderation logic follows the rules in the paragraph above. A function that alrea
 - `get_contest_results(...)` — full per-entry results (rank, votes, average, per-rating-value counts) for the moderator contest summary, which passes it the contest from `getSummaryContest()` (latest `date`), not `getCurrentContest()` (latest `submission_start`, used by `/submission` and Review Submissions).
 - `copy_contest(id)` — copies one contest + its categories from the prod schema into `vexillology_contests_staging`, for testing a real contest's data in staging.
 - `backup_data(dest_schema, truncate)` — generic cross-schema sync: copies `user_roles`, `users`, `background_colors`, `contests`, `contest_categories`, `entries`, `contest_entries`, `votes` from the current schema into `dest_schema` (upserting on primary key), then refreshes every materialized view in `dest_schema`. This is the mechanism behind staging's periodic refresh from prod.
-- `create_best_of_year_contest(year)` — builds the annual "Best of \<year\>" contest with fixed December vote dates and no submission window, and seeds its entries from the `best_of_year` view.
+- `create_best_of_year_contest(year)` — builds the annual "Best of \<year\>" contest with fixed December vote dates and no submission window, and seeds its entries from the `best_of_year` view. Superseded by the moderator Best of Year page (`/mod/bestOfYear`), which does the same in app code (defaults from `getBestOfYearDefaults` in `server/contestSchedule.js`) and only starts once every regular contest of the year is certified; the function stays as a SQL-console fallback until it's dropped.
 - `update_vote_timestamp()` — trigger function that stamps `votes.last_modified` on write.
 
 ## Backend architecture (`server/`)

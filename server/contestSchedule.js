@@ -6,6 +6,7 @@
  *
  * Contest dates are 'YYYY-MM-01' strings, always the 1st of the contest's month.
  *
+ * @exports getBestOfYearDefaults
  * @exports getContestId
  * @exports getDateFormatError
  * @exports getDefaultContestDates
@@ -27,6 +28,11 @@ const {
 const { zonedTimeToUtc } = require('date-fns-tz');
 
 const TIME_ZONE = 'America/New_York';
+// Best of Year has always opened and closed at 9 PM Pacific.
+const BEST_OF_YEAR_TIME_ZONE = 'America/Los_Angeles';
+const BEST_OF_YEAR_DAY = 23;
+const BEST_OF_YEAR_VOTE_END_DAY = 27;
+const BEST_OF_YEAR_VOTE_TIME = '21:00:00';
 
 const VOTE_START_DAY = 19;
 const VOTE_END_DAY = 27;
@@ -56,6 +62,32 @@ exports.getDateFormatError = (date) => (typeof date === 'string' && /^\d{4}-(0[1
  * @returns {string} The contest id for the date's month, e.g. 'nov26'.
  */
 exports.getContestId = (date) => format(parseISO(date), 'MMMyy').toLowerCase();
+
+/**
+ * The Best of Year contest for a year, as create_best_of_year_contest makes it: id, name and
+ * date are fixed, and the prompt and vote window are defaults a moderator can change. Voting
+ * runs from Dec 23 to Dec 27, both at 9 PM Pacific, and there's no submission window.
+ *
+ * @param {number} year
+ * @returns {{ id: string, name: string, date: string, prompt: string, voteStart: Date,
+ *   voteEnd: Date }}
+ */
+exports.getBestOfYearDefaults = (year) => {
+  const atVoteTime = (day) => zonedTimeToUtc(
+    `${year}-12-${day}T${BEST_OF_YEAR_VOTE_TIME}`,
+    BEST_OF_YEAR_TIME_ZONE,
+  );
+  return {
+    id: `best${String(year).slice(-2)}`,
+    name: `Best of ${year}`,
+    date: `${year}-12-${BEST_OF_YEAR_DAY}`,
+    // Matches create_best_of_year_contest's prompt, and describes the best_of_year view's
+    // selection: update it if the view changes.
+    prompt: `Vote for the best flag of ${year}. The entries are every contest's top three finishers this year, plus the best entry from each of the year's top 30 contestants.`,
+    voteStart: atVoteTime(BEST_OF_YEAR_DAY),
+    voteEnd: atVoteTime(BEST_OF_YEAR_VOTE_END_DAY),
+  };
+};
 
 exports.getDefaultContestDates = (date) => {
   const firstOfMonth = parseISO(date);
