@@ -24,6 +24,10 @@ const getQualification = (isTopThree, isTopContestantBest) => {
   return isTopContestantBest ? 'Best flag' : '—';
 };
 
+/**
+ * This year's Best of Year candidates, in contest month order, with each flag and how it
+ * qualified. Once the contest is started, `showInContest` adds whether each one is in it.
+ */
 function CandidatesTable({ candidates, showInContest }) {
   if (!candidates.length) {
     return (
