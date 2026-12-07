@@ -50,7 +50,8 @@ exports.getCandidates = async (contestId) => db.select(
      (cs.rank <= 3) AS is_top_three,
      (
        b."user" IN (SELECT "user" FROM top_contestants)
-       AND b.average = MAX(b.average) OVER (PARTITION BY b."user")
+       -- Unrounded, like the view, so entries the view's rounding ties aren't both flagged.
+       AND cs.average = MAX(cs.average) OVER (PARTITION BY b."user")
      ) AS is_top_contestant_best,
      (ce.entry_id IS NOT NULL) AS in_contest
    FROM best_of_year b

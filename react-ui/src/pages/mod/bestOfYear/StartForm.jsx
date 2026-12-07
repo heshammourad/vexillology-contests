@@ -25,7 +25,7 @@ import {
 const PATH = '/mod/bestOfYear';
 
 // A voting window this short or shorter gets a warning, but can still be started.
-const SHORT_WINDOW_MINUTES = 3 * 24 * 60;
+const SHORT_WINDOW_DAYS = 3;
 
 // Best of Year has always opened and closed at 9 PM Pacific, so describe times there too.
 const pacificTime = new Intl.DateTimeFormat('en-US', {
@@ -89,8 +89,8 @@ function StartForm() {
     && voteDates.voteEnd
     && !voteErrors.voteEnd
     && differenceInMinutes(voteDates.voteEnd, voteDates.voteStart)
-      <= SHORT_WINDOW_MINUTES && (
-      <Alert severity="warning">Voting is open for 3 days or less.</Alert>
+      <= SHORT_WINDOW_DAYS * 24 * 60 && (
+      <Alert severity="warning">{`Voting is open for ${SHORT_WINDOW_DAYS} days or less.`}</Alert>
   );
 
   const getStartError = () => {

@@ -1,16 +1,12 @@
 import Box from '@mui/material/Box';
 import PropTypes from 'prop-types';
-import LazyLoad from 'react-lazyload';
 
 import types from '../common/types';
 
 import Submission from './Submission';
 
-const HEIGHT = 50;
-
 /**
- * A small, lazy-loaded entry image for a table row. The table should sit in a scrolling
- * container, since the image loads as that container scrolls it into view.
+ * A small entry image for a table row, which the browser loads as it nears the viewport.
  *
  * @param {Object} props
  * @param {string} [props.backgroundColor] - The entry's background color.
@@ -19,16 +15,15 @@ const HEIGHT = 50;
  */
 function EntryThumbnail({ backgroundColor, imagePath, name }) {
   return (
-    <LazyLoad height={HEIGHT} offset={HEIGHT * 2} overflow resize scroll>
-      <Box sx={{ height: HEIGHT }}>
-        <Submission
-          additionalStyles={{ maxHeight: '100%', maxWidth: '100%' }}
-          backgroundColor={backgroundColor}
-          imagePath={imagePath}
-          name={name}
-        />
-      </Box>
-    </LazyLoad>
+    <Box sx={{ height: 50 }}>
+      <Submission
+        additionalStyles={{ maxHeight: '100%', maxWidth: '100%' }}
+        backgroundColor={backgroundColor}
+        imagePath={imagePath}
+        lazy
+        name={name}
+      />
+    </Box>
   );
 }
 

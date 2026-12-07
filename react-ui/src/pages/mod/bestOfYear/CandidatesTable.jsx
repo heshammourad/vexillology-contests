@@ -36,8 +36,8 @@ function CandidatesTable({ candidates, showInContest }) {
     );
   }
   return (
-    <TableContainer component={Paper} sx={{ maxHeight: 'calc(100vh - 160px)' }}>
-      <Table size="small" stickyHeader aria-label="Best of Year candidates">
+    <TableContainer component={Paper}>
+      <Table size="small" aria-label="Best of Year candidates">
         <TableHead>
           <TableRow>
             <TableCell align="center">Flag</TableCell>
