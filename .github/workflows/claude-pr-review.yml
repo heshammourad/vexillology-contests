@@ -86,5 +86,8 @@ jobs:
             `gh pr comment <PR NUMBER> --body "..."`. Do not submit a formal
             GitHub review, and do not leave inline comments.
 
+          # A different, stronger model than the one that writes Autopilot's changes (claude.yml and
+          # autopilot.yml pin claude-opus-5-5), so the review doesn't share the author's blind spots.
           claude_args: |
+            --model claude-fable-5-2
             --allowedTools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
