@@ -32,8 +32,10 @@ const { zonedTimeToUtc } = require('date-fns-tz');
 const TIME_ZONE = 'America/New_York';
 // Best of Year has always opened and closed at 9 PM Pacific.
 const BEST_OF_YEAR_TIME_ZONE = 'America/Los_Angeles';
-// The contest is dated the day its voting opens, as in create_best_of_year_contest.
-const BEST_OF_YEAR_DATE_AND_VOTE_START_DAY = 23;
+// Days of December, as in create_best_of_year_contest. The vote days are defaults a moderator
+// can change, and the contest date isn't.
+const BEST_OF_YEAR_CONTEST_DATE = 23;
+const BEST_OF_YEAR_DEFAULT_START_DAY = 23;
 const BEST_OF_YEAR_VOTE_END_DAY = 27;
 const BEST_OF_YEAR_VOTE_TIME = '21:00:00';
 
@@ -83,11 +85,11 @@ exports.getBestOfYearDefaults = (year) => {
   return {
     id: `best${String(year).slice(-2)}`,
     name: `Best of ${year}`,
-    date: `${year}-12-${BEST_OF_YEAR_DATE_AND_VOTE_START_DAY}`,
+    date: `${year}-12-${BEST_OF_YEAR_CONTEST_DATE}`,
     // Matches create_best_of_year_contest's prompt, and describes the best_of_year view's
     // selection: update it if the view changes.
     prompt: `Vote for the best flag of ${year}. The entries are every contest's top three finishers this year, plus the best entry from each of the year's top 30 contestants.`,
-    voteStart: atVoteTime(BEST_OF_YEAR_DATE_AND_VOTE_START_DAY),
+    voteStart: atVoteTime(BEST_OF_YEAR_DEFAULT_START_DAY),
     voteEnd: atVoteTime(BEST_OF_YEAR_VOTE_END_DAY),
   };
 };
