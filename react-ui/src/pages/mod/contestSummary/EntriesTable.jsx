@@ -1,4 +1,3 @@
-import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -9,15 +8,12 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import PropTypes from 'prop-types';
-import LazyLoad from 'react-lazyload';
 
 import types from '../../../common/types';
+import { EntryThumbnail } from '../../../components';
 /* eslint-disable no-restricted-imports */
 import CenteredContent from '../../../components/CenteredContent';
-import Submission from '../../../components/Submission';
 /* eslint-enable no-restricted-imports */
-
-const ROW_HEIGHT = 50;
 
 const TableCellVerticalDividers = styled(TableCell)(({ theme }) => ({
   borderRight: `1px solid ${theme.palette.divider}`,
@@ -88,27 +84,11 @@ function EntriesTable({ categories, entries }) {
                   {submitter}
                 </TableCellVerticalDividers>
                 <TableCellVerticalDividers align="center">
-                  <LazyLoad
-                    height={ROW_HEIGHT}
-                    offset={ROW_HEIGHT * 2}
-                    overflow
-                    resize
-                    scroll
-                  >
-                    <Box sx={{ height: ROW_HEIGHT }}>
-                      <Submission
-                        {...{
-                          additionalStyles: {
-                            maxHeight: '100%',
-                            maxWidth: '100%',
-                          },
-                          backgroundColor,
-                          imagePath,
-                          name: entryName,
-                        }}
-                      />
-                    </Box>
-                  </LazyLoad>
+                  <EntryThumbnail
+                    backgroundColor={backgroundColor}
+                    imagePath={imagePath}
+                    name={entryName}
+                  />
                 </TableCellVerticalDividers>
                 <TableCellVerticalDividers align="right">
                   {votes}

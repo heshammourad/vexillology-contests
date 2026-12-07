@@ -27,24 +27,65 @@ exports.getCurrentYear = async () => {
 };
 
 /**
- * Retrieves the Best of Year candidates, flagging those already in the given contest.
+ * Retrieves the Best of Year candidates by contest month, then by average, flagging those
+ * already in the given contest and how each one qualified: a top-three finish in its contest,
+ * being the best entry of one of the year's top 30 contestants, or both.
  *
  * @param {string} contestId - The year's Best of Year contest id, whether or not it exists.
  * @returns {Promise<Array<Object>>}
  */
 exports.getCandidates = async (contestId) => db.select(
-  `SELECT
+  `WITH top_contestants AS (
+     -- The same top 30 as the best_of_year view.
+     SELECT "user" FROM annual_standings ORDER BY total DESC LIMIT 30
+   )
+   SELECT
      b.entry_id,
      b."user",
      b.contest_name,
+     c.date::text AS contest_date,
      b.entry_name,
      b.average,
+     e.background_color,
+     (cs.rank <= 3) AS is_top_three,
+     (
+       b."user" IN (SELECT "user" FROM top_contestants)
+       -- Unrounded, like the view, so entries the view's rounding ties aren't both flagged.
+       AND cs.average = MAX(cs.average) OVER (PARTITION BY b."user")
+     ) AS is_top_contestant_best,
      (ce.entry_id IS NOT NULL) AS in_contest
    FROM best_of_year b
+   JOIN entries e ON e.id = b.entry_id
+   JOIN contest_entries source_ce ON source_ce.entry_id = b.entry_id
+   JOIN contests c
+     ON c.id = source_ce.contest_id AND c.name = b.contest_name AND c.year_end = false
+   JOIN contests_summary cs ON cs.contest_id = c.id AND cs.entry_id = b.entry_id
    LEFT JOIN contest_entries ce
      ON ce.entry_id = b.entry_id AND ce.contest_id = $1
-   ORDER BY b.average DESC, b.entry_name`,
+   ORDER BY c.date, b.average DESC, b.entry_name`,
   [contestId],
+);
+
+/**
+ * Retrieves the months of the given year that have no regular contest, counting only contests
+ * visible at this environment's contest level. Best of Year needs one for every month.
+ *
+ * @param {number} year
+ * @returns {Promise<Array<{ month: string }>>} The months' names (e.g. "December"), in order.
+ */
+exports.getMonthsWithoutContest = async (year) => db.select(
+  `SELECT to_char(make_date($2, m, 1), 'FMMonth') AS month
+   FROM generate_series(1, 12) AS m
+   WHERE NOT EXISTS (
+     SELECT 1
+     FROM contests
+     WHERE year_end = false
+       AND env_level >= $1
+       AND EXTRACT(YEAR FROM date) = $2
+       AND EXTRACT(MONTH FROM date) = m
+   )
+   ORDER BY m`,
+  [CONTEST_ENV_LEVEL, year],
 );
 
 /**

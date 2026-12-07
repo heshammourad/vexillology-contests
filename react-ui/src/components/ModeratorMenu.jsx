@@ -1,3 +1,4 @@
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import EventNoteIcon from '@mui/icons-material/EventNote';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import GradingIcon from '@mui/icons-material/Grading';
@@ -25,6 +26,10 @@ const MODERATOR_MENU_ITEMS = {
   contestSummary: {
     Icon: GradingIcon,
     text: 'Contest Summary',
+  },
+  bestOfYear: {
+    Icon: EmojiEventsIcon,
+    text: 'Best of Year',
   },
 };
 

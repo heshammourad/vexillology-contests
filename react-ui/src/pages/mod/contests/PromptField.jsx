@@ -10,7 +10,9 @@ import { ContestRulesLink, FormattedContent } from '../../../components';
 /**
  * The contest prompt, with a preview of how the submission page will show it.
  */
-function PromptField({ duplicateLinkWarnings, onChange, value }) {
+function PromptField({
+  duplicateLinkWarnings, onChange, showRulesLink, value,
+}) {
   return (
     <Box>
       <TextField
@@ -40,7 +42,7 @@ function PromptField({ duplicateLinkWarnings, onChange, value }) {
           </Typography>
           <Paper variant="outlined" sx={{ p: 2 }}>
             <FormattedContent content={value} isMarkdown />
-            <ContestRulesLink />
+            {showRulesLink && <ContestRulesLink />}
           </Paper>
         </Box>
       )}
@@ -52,7 +54,13 @@ PromptField.propTypes = {
   // From getDuplicateLinkWarnings(value), which the form also needs on submit.
   duplicateLinkWarnings: PropTypes.arrayOf(PropTypes.string).isRequired,
   onChange: PropTypes.func.isRequired,
+  // Off for contests without submissions, where the rules don't apply.
+  showRulesLink: PropTypes.bool,
   value: PropTypes.string.isRequired,
+};
+
+PromptField.defaultProps = {
+  showRulesLink: true,
 };
 
 export default PromptField;
