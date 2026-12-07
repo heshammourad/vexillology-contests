@@ -27,9 +27,9 @@ exports.getCurrentYear = async () => {
 };
 
 /**
- * Retrieves the Best of Year candidates, flagging those already in the given contest and how
- * each one qualified: a top-three finish in its contest, being the best entry of one of the
- * year's top 30 contestants, or both.
+ * Retrieves the Best of Year candidates by contest month, then by average, flagging those
+ * already in the given contest and how each one qualified: a top-three finish in its contest,
+ * being the best entry of one of the year's top 30 contestants, or both.
  *
  * @param {string} contestId - The year's Best of Year contest id, whether or not it exists.
  * @returns {Promise<Array<Object>>}
@@ -43,6 +43,7 @@ exports.getCandidates = async (contestId) => db.select(
      b.entry_id,
      b."user",
      b.contest_name,
+     c.date::text AS contest_date,
      b.entry_name,
      b.average,
      e.background_color,
@@ -60,7 +61,7 @@ exports.getCandidates = async (contestId) => db.select(
    JOIN contests_summary cs ON cs.contest_id = c.id AND cs.entry_id = b.entry_id
    LEFT JOIN contest_entries ce
      ON ce.entry_id = b.entry_id AND ce.contest_id = $1
-   ORDER BY b.average DESC, b.entry_name`,
+   ORDER BY c.date, b.average DESC, b.entry_name`,
   [contestId],
 );
 

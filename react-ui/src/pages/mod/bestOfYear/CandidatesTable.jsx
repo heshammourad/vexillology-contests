@@ -6,10 +6,15 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import format from 'date-fns/format';
+import parseISO from 'date-fns/parseISO';
 import PropTypes from 'prop-types';
 
 import types from '../../../common/types';
 import { EntryThumbnail } from '../../../components';
+
+// contestDate is the contest's 'YYYY-MM-DD' date, so this gives e.g. "Jan - Flags of Europe".
+const getContestLabel = (contestDate, contestName) => `${format(parseISO(contestDate), 'MMM')} - ${contestName}`;
 
 const getQualification = (isTopThree, isTopContestantBest) => {
   if (isTopThree && isTopContestantBest) {
@@ -46,6 +51,7 @@ function CandidatesTable({ candidates, showInContest }) {
             ({
               average,
               backgroundColor,
+              contestDate,
               contestName,
               entryId,
               entryName,
@@ -65,7 +71,9 @@ function CandidatesTable({ candidates, showInContest }) {
                 </TableCell>
                 <TableCell>{entryName}</TableCell>
                 <TableCell>{`u/${user}`}</TableCell>
-                <TableCell>{contestName}</TableCell>
+                <TableCell>
+                  {getContestLabel(contestDate, contestName)}
+                </TableCell>
                 <TableCell>
                   {getQualification(isTopThree, isTopContestantBest)}
                 </TableCell>
@@ -87,6 +95,7 @@ CandidatesTable.propTypes = {
     PropTypes.shape({
       average: PropTypes.string,
       backgroundColor: types.backgroundColor,
+      contestDate: PropTypes.string.isRequired,
       contestName: PropTypes.string,
       entryId: PropTypes.string.isRequired,
       entryName: PropTypes.string,
