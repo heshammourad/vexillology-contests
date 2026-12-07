@@ -6,7 +6,6 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import differenceInMinutes from 'date-fns/differenceInMinutes';
-import isAfter from 'date-fns/isAfter';
 import isBefore from 'date-fns/isBefore';
 import isValid from 'date-fns/isValid';
 import parseISO from 'date-fns/parseISO';
@@ -20,7 +19,11 @@ import ConfirmDialog from '../contests/ConfirmDialog';
 import DateTimeField from '../contests/DateTimeField';
 import FormStatusAlert from '../contests/FormStatusAlert';
 import PromptField from '../contests/PromptField';
-import { toDatetimeLocalValue, toIsoString } from '../contests/contestFormUtils';
+import {
+  getScheduleErrors,
+  toDatetimeLocalValue,
+  toIsoString,
+} from '../contests/contestFormUtils';
 
 import CandidatesTable from './CandidatesTable';
 import StartedContest from './StartedContest';
@@ -53,15 +56,18 @@ const getHint = (value) => {
 
 /**
  * Checks the vote window the way the server does, so the moderator sees problems before
- * starting.
+ * starting. Manage Contests' getScheduleErrors checks the vote end (after vote start, and not
+ * after the next contest's submissions open). With no submission window, it doesn't check the
+ * vote start, so the Best-of-Year-only checks on it are here.
  *
+ * @param {{ voteStart: Date|null, voteEnd: Date|null }} voteDates
+ * @param {Object} data - The /mod/bestOfYear response, with the neighbouring contests.
  * @returns {Object} A map of field name to error message.
  */
-const getVoteErrors = ({ voteStart, voteEnd }, data) => {
-  const errors = {};
+const getVoteErrors = (voteDates, data) => {
+  const { voteStart } = voteDates;
+  const errors = getScheduleErrors(voteDates, data);
   const previousVoteEnd = data.previousContestVoteEnd && new Date(data.previousContestVoteEnd);
-  const nextSubmissionStart = data.nextContestSubmissionStart
-    && new Date(data.nextContestSubmissionStart);
 
   if (voteStart && isBefore(voteStart, new Date())) {
     errors.voteStart = "Can't be in the past.";
@@ -71,16 +77,6 @@ const getVoteErrors = ({ voteStart, voteEnd }, data) => {
     && isBefore(voteStart, previousVoteEnd)
   ) {
     errors.voteStart = `Can't be before "${data.previousContestName}"'s voting window ends.`;
-  }
-
-  if (voteStart && voteEnd && !isBefore(voteStart, voteEnd)) {
-    errors.voteEnd = 'Must be after vote start.';
-  } else if (
-    voteEnd
-    && nextSubmissionStart
-    && isAfter(voteEnd, nextSubmissionStart)
-  ) {
-    errors.voteEnd = `Can't be after "${data.nextContestName}"'s submissions open.`;
   }
   return errors;
 };
