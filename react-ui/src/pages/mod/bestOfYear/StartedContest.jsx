@@ -5,11 +5,7 @@ import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { FormattedContent } from '../../../components';
-
-const localTime = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'full',
-  timeStyle: 'short',
-});
+import { getScheduleHint } from '../contests/contestFormUtils';
 
 function StartedContest({ contest }) {
   const {
@@ -24,15 +20,12 @@ function StartedContest({ contest }) {
         {' has been started'}
       </Typography>
       <Typography>
-        {`Voting opens: ${localTime.format(
-          new Date(voteStart),
+        {`Voting: ${getScheduleHint(
+          'voteStart',
+          voteStart,
         )}`}
       </Typography>
-      <Typography>
-        {`Voting closes: ${localTime.format(
-          new Date(voteEnd),
-        )}`}
-      </Typography>
+      <Typography>{getScheduleHint('voteEnd', voteEnd)}</Typography>
       <Typography sx={{ mb: 2 }}>{`Entries: ${entryCount}`}</Typography>
       {prompt && <FormattedContent content={prompt} isMarkdown />}
     </Paper>

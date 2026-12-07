@@ -20,6 +20,7 @@ const {
   getCandidates,
   getContestWithEntryCount,
   getCurrentYear,
+  getMonthsWithoutContest,
   getUncertifiedContestsForYear,
 } = require('./db');
 
@@ -32,8 +33,8 @@ const getAlreadyStartedError = (name) => `"${name}" has already been started.`;
 
 /**
  * Loads what both endpoints check against: the year's defaults, its contest if it's been
- * started, the regular contests still awaiting certification, and the neighbouring contests
- * the vote window has to fit between.
+ * started, the months still without a regular contest, the regular contests still awaiting
+ * certification, and the neighbouring contests the vote window has to fit between.
  */
 const getState = async () => {
   // The best_of_year view only covers the current calendar year, so the page does too.
@@ -42,19 +43,27 @@ const getState = async () => {
     throw new Error('Failed to load the current year');
   }
   const defaults = getBestOfYearDefaults(year);
-  const [contest, uncertifiedContests, previousContest, nextContest] = await Promise.all([
+  const [
+    contest,
+    monthsWithoutContest,
+    uncertifiedContests,
+    previousContest,
+    nextContest,
+  ] = await Promise.all([
     getContestWithEntryCount(defaults.id),
+    getMonthsWithoutContest(year),
     getUncertifiedContestsForYear(year),
     getPreviousContest(defaults.date),
     getNextContest(defaults.date),
   ]);
-  if (!uncertifiedContests) {
-    throw new Error('Failed to load uncertified contests');
+  if (!monthsWithoutContest || !uncertifiedContests) {
+    throw new Error("Failed to load the year's contests");
   }
   return {
     year,
     defaults,
     contest,
+    monthsWithoutContest: monthsWithoutContest.map(({ month }) => month),
     uncertifiedContests,
     previousContest,
     nextContest,
@@ -92,11 +101,25 @@ const getBodyError = (
   return getNextContestOverlapError(voteEnd, nextContest);
 };
 
-const getUncertifiedError = (uncertifiedContests) => (uncertifiedContests.length
-  ? `Certify the results of every contest this year first: ${uncertifiedContests
-    .map(({ name }) => name)
-    .join(', ')}.`
-  : null);
+/**
+ * Best of Year can start only once every month has a regular contest and every one of them
+ * is certified. Otherwise a month whose contest hasn't been created yet would be left out.
+ *
+ * @returns {string|null} An error message, or null if the year is ready.
+ */
+const getYearNotReadyError = ({ monthsWithoutContest, uncertifiedContests }) => {
+  if (monthsWithoutContest.length) {
+    return `Every month needs a contest first. Still missing: ${monthsWithoutContest.join(
+      ', ',
+    )}.`;
+  }
+  if (uncertifiedContests.length) {
+    return `Certify the results of every contest this year first: ${uncertifiedContests
+      .map(({ name }) => name)
+      .join(', ')}.`;
+  }
+  return null;
+};
 
 exports.get = async (req, res) => {
   try {
@@ -104,6 +127,7 @@ exports.get = async (req, res) => {
       year,
       defaults,
       contest,
+      monthsWithoutContest,
       uncertifiedContests,
       previousContest,
       nextContest,
@@ -120,6 +144,7 @@ exports.get = async (req, res) => {
         ...candidate,
         imagePath: generateImagePath(candidate.entryId),
       })),
+      monthsWithoutContest,
       uncertifiedContests,
       previousContestName: previousContest?.name || null,
       previousContestVoteEnd: previousContest?.voteEnd || null,
@@ -137,13 +162,13 @@ exports.post = async ({ body }, res) => {
   let defaults;
   try {
     const state = await getState();
-    const { contest, uncertifiedContests } = state;
+    const { contest } = state;
     ({ defaults } = state);
     if (contest) {
       res.status(400).send(getAlreadyStartedError(contest.name));
       return;
     }
-    const error = getUncertifiedError(uncertifiedContests) || getBodyError(body, state);
+    const error = getYearNotReadyError(state) || getBodyError(body, state);
     if (error) {
       res.status(400).send(error);
       return;

@@ -13,9 +13,12 @@ export const SCHEDULE_FIELDS = {
 };
 
 /**
- * The four timestamps of a contest's submission and voting windows.
+ * The timestamps of a contest's submission and voting windows: all four by default, or just
+ * the given fields (Best of Year has no submission window).
  */
-function ScheduleFields({ errors, onChange, values }) {
+function ScheduleFields({
+  errors, fields, onChange, values,
+}) {
   return (
     <Box
       sx={{
@@ -24,10 +27,10 @@ function ScheduleFields({ errors, onChange, values }) {
         gap: 2,
       }}
     >
-      {Object.entries(SCHEDULE_FIELDS).map(([field, label]) => (
+      {fields.map((field) => (
         <DateTimeField
           key={field}
-          label={label}
+          label={SCHEDULE_FIELDS[field]}
           value={values[field]}
           onChange={(value) => onChange(field, value)}
           error={errors[field]}
@@ -40,8 +43,13 @@ function ScheduleFields({ errors, onChange, values }) {
 
 ScheduleFields.propTypes = {
   errors: PropTypes.objectOf(PropTypes.string).isRequired,
+  fields: PropTypes.arrayOf(PropTypes.oneOf(Object.keys(SCHEDULE_FIELDS))),
   onChange: PropTypes.func.isRequired,
   values: PropTypes.objectOf(PropTypes.string).isRequired,
+};
+
+ScheduleFields.defaultProps = {
+  fields: Object.keys(SCHEDULE_FIELDS),
 };
 
 export default ScheduleFields;

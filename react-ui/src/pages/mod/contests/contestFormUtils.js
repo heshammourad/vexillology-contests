@@ -42,6 +42,9 @@ export const getDefaultMonth = () => {
 
 export const getMonthLabel = (month) => (month ? format(parseISO(getContestDate(month)), 'MMMM yyyy') : '');
 
+// A contest's 'YYYY-MM-DD' date as its short month name, e.g. 'Jan'.
+export const getShortMonthName = (contestDate) => format(parseISO(contestDate), 'MMM');
+
 export const getPastMonthError = (month) => {
   const isPast = month
     && isBefore(parseISO(getContestDate(month)), startOfMonth(new Date()));
@@ -86,7 +89,7 @@ const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
  * copying a "deadline is Wednesday 16th" announcement into the form.
  *
  * @param {string} field - A key of SCHEDULE_FIELDS.
- * @param {string} value - The field's datetime-local value.
+ * @param {string} value - The field's datetime-local value, or a server timestamp.
  * @returns {string|null}
  */
 export const getScheduleHint = (field, value) => {

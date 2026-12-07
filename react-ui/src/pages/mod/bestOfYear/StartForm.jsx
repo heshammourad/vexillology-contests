@@ -12,9 +12,9 @@ import { postData } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
 import ConfirmDialog from '../contests/ConfirmDialog';
-import DateTimeField from '../contests/DateTimeField';
 import FormStatusAlert from '../contests/FormStatusAlert';
 import PromptField from '../contests/PromptField';
+import ScheduleFields from '../contests/ScheduleFields';
 import {
   getScheduleErrors,
   toDate,
@@ -27,21 +27,8 @@ const PATH = '/mod/bestOfYear';
 // A voting window this short or shorter gets a warning, but can still be started.
 const SHORT_WINDOW_DAYS = 3;
 
-// Best of Year has always opened and closed at 9 PM Pacific, so describe times there too.
-const pacificTime = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Los_Angeles',
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZoneName: 'short',
-});
-
-const getPacificTimeHint = (value) => {
-  const date = toDate(value);
-  return date ? pacificTime.format(date) : null;
-};
+// Best of Year has no submission window.
+const VOTE_FIELDS = ['voteStart', 'voteEnd'];
 
 /**
  * Checks the vote window the way the server does, so the moderator sees problems before
@@ -62,22 +49,26 @@ const getVoteScheduleErrors = (voteDates, data) => {
 
 /**
  * The form that starts this year's Best of Year contest, prefilled from the server's
- * defaults. Starting needs every regular contest this year to be certified, since an
- * uncertified contest's finishers aren't candidates yet.
+ * defaults. Starting needs a regular contest for every month this year, all certified, since
+ * a missing or uncertified contest's finishers aren't candidates yet.
  */
 function StartForm() {
   const { data } = useSwrModBestOfYear();
   const {
-    candidates = [], defaults, uncertifiedContests = [], year,
+    candidates = [],
+    defaults,
+    monthsWithoutContest = [],
+    uncertifiedContests = [],
+    year,
   } = data;
+  const isYearReady = !monthsWithoutContest.length && !uncertifiedContests.length;
 
   const [prompt, setPrompt] = useState(defaults.prompt);
-  const [voteStart, setVoteStart] = useState(
-    toDatetimeLocalValue(defaults.voteStart),
-  );
-  const [voteEnd, setVoteEnd] = useState(
-    toDatetimeLocalValue(defaults.voteEnd),
-  );
+  const [schedule, setSchedule] = useState({
+    voteStart: toDatetimeLocalValue(defaults.voteStart),
+    voteEnd: toDatetimeLocalValue(defaults.voteEnd),
+  });
+  const { voteStart, voteEnd } = schedule;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [status, setStatus] = useState(null);
 
@@ -94,8 +85,8 @@ function StartForm() {
   );
 
   const getStartError = () => {
-    if (uncertifiedContests.length) {
-      return 'Certify every contest this year first.';
+    if (!isYearReady) {
+      return 'Every month this year needs a certified contest first.';
     }
     if (!candidates.length) {
       return 'There are no candidates yet.';
@@ -139,13 +130,21 @@ function StartForm() {
 
   return (
     <>
-      {uncertifiedContests.length > 0 && (
+      {!isYearReady && (
         <Alert severity="warning" sx={{ mb: 3 }}>
-          <AlertTitle>{`Certify every ${year} contest before starting`}</AlertTitle>
-          Their finishers aren&apos;t candidates until their results are
-          certified. Still to certify:
-          {' '}
-          {uncertifiedContests.map(({ name }) => name).join(', ')}
+          <AlertTitle>
+            {`Every month of ${year} needs a certified contest before starting`}
+          </AlertTitle>
+          {monthsWithoutContest.length > 0 && (
+            <div>{`No contest yet: ${monthsWithoutContest.join(', ')}`}</div>
+          )}
+          {uncertifiedContests.length > 0 && (
+            <div>
+              {`Still to certify: ${uncertifiedContests
+                .map(({ name }) => name)
+                .join(', ')}`}
+            </div>
+          )}
         </Alert>
       )}
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
@@ -153,7 +152,8 @@ function StartForm() {
           {`Start ${defaults.name}`}
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 2 }}>
-          {`The contest is ${defaults.id}, with no submission window. Its entries are the candidates below, as they are when you start it.`}
+          The Best of Year contest is comprised of the top 3 flags of each month
+          and the best flag from every person in the top 30.
         </Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <PromptField
@@ -162,37 +162,19 @@ function StartForm() {
             showRulesLink={false}
             value={prompt}
           />
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ flex: '1 1 250px' }}>
-              <DateTimeField
-                label="Vote start"
-                value={voteStart}
-                onChange={setVoteStart}
-                error={voteErrors.voteStart}
-                hint={getPacificTimeHint(voteStart)}
-              />
-            </Box>
-            <Box sx={{ flex: '1 1 250px' }}>
-              <DateTimeField
-                label="Vote end"
-                value={voteEnd}
-                onChange={setVoteEnd}
-                error={voteErrors.voteEnd}
-                hint={getPacificTimeHint(voteEnd)}
-              />
-            </Box>
-          </Box>
+          <ScheduleFields
+            errors={voteErrors}
+            fields={VOTE_FIELDS}
+            onChange={(field, value) => setSchedule((current) => ({ ...current, [field]: value }))}
+            values={schedule}
+          />
           {shortWindowWarning}
           <FormStatusAlert status={status} />
           <Box>
             <Button
               variant="contained"
               onClick={handleStart}
-              disabled={
-                isMutating
-                || uncertifiedContests.length > 0
-                || !candidates.length
-              }
+              disabled={isMutating || !isYearReady || !candidates.length}
             >
               Start contest
             </Button>

@@ -6,15 +6,13 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import format from 'date-fns/format';
-import parseISO from 'date-fns/parseISO';
 import PropTypes from 'prop-types';
 
 import types from '../../../common/types';
 import { EntryThumbnail } from '../../../components';
+import { getShortMonthName } from '../contests/contestFormUtils';
 
-// contestDate is the contest's 'YYYY-MM-DD' date, so this gives e.g. "Jan - Flags of Europe".
-const getContestLabel = (contestDate, contestName) => `${format(parseISO(contestDate), 'MMM')} - ${contestName}`;
+const getContestLabel = (contestDate, contestName) => `${getShortMonthName(contestDate)} - ${contestName}`;
 
 const getQualification = (isTopThree, isTopContestantBest) => {
   if (isTopThree && isTopContestantBest) {

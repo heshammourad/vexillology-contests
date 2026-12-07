@@ -67,6 +67,28 @@ exports.getCandidates = async (contestId) => db.select(
 );
 
 /**
+ * Retrieves the months of the given year that have no regular contest, counting only contests
+ * visible at this environment's contest level. Best of Year needs one for every month.
+ *
+ * @param {number} year
+ * @returns {Promise<Array<{ month: string }>>} The months' names (e.g. "December"), in order.
+ */
+exports.getMonthsWithoutContest = async (year) => db.select(
+  `SELECT to_char(make_date($2, m, 1), 'FMMonth') AS month
+   FROM generate_series(1, 12) AS m
+   WHERE NOT EXISTS (
+     SELECT 1
+     FROM contests
+     WHERE year_end = false
+       AND env_level >= $1
+       AND EXTRACT(YEAR FROM date) = $2
+       AND EXTRACT(MONTH FROM date) = m
+   )
+   ORDER BY m`,
+  [CONTEST_ENV_LEVEL, year],
+);
+
+/**
  * Retrieves the regular contests dated in the given year whose results aren't certified,
  * counting only contests visible at this environment's contest level.
  *
