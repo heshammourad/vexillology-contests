@@ -12,6 +12,21 @@ const INSERT_CANDIDATES = `INSERT INTO contest_entries (contest_id, entry_id)
   ON CONFLICT (contest_id, entry_id) DO NOTHING`;
 
 /**
+ * Retrieves the current calendar year by the database's clock, which the best_of_year view
+ * uses, so the page's year always matches its candidates.
+ *
+ * @returns {Promise<number|undefined>}
+ */
+exports.getCurrentYear = async () => {
+  const row = await db.select(
+    'SELECT EXTRACT(YEAR FROM now())::int AS year',
+    [],
+    true,
+  );
+  return row?.year;
+};
+
+/**
  * Retrieves the Best of Year candidates, flagging those already in the given contest.
  *
  * @param {string} contestId - The year's Best of Year contest id, whether or not it exists.

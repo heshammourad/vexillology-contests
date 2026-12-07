@@ -17,13 +17,16 @@ const {
   createBestOfYearContest,
   getCandidates,
   getContestWithEntryCount,
+  getCurrentYear,
   getUncertifiedContestsForYear,
 } = require('./db');
 
 const logger = createLogger('API/MOD_BEST_OF_YEAR');
 
-// The best_of_year view only covers the current calendar year, so the page does too.
-const getCurrentYear = () => new Date().getFullYear();
+// Postgres's unique_violation, raised when two Start requests race to create the contest.
+const UNIQUE_VIOLATION = '23505';
+
+const getAlreadyStartedError = (name) => `"${name}" has already been started.`;
 
 /**
  * Loads what both endpoints check against: the year's defaults, its contest if it's been
@@ -31,7 +34,11 @@ const getCurrentYear = () => new Date().getFullYear();
  * the vote window has to fit between.
  */
 const getState = async () => {
-  const year = getCurrentYear();
+  // The best_of_year view only covers the current calendar year, so the page does too.
+  const year = await getCurrentYear();
+  if (!year) {
+    throw new Error('Failed to load the current year');
+  }
   const defaults = getBestOfYearDefaults(year);
   const [contest, uncertifiedContests, previousContest, nextContest] = await Promise.all([
     getContestWithEntryCount(defaults.id),
@@ -125,11 +132,13 @@ exports.get = async (req, res) => {
 
 exports.post = async ({ body }, res) => {
   logger.debug(`Posting /mod/bestOfYear with body: ${JSON.stringify(body)}`);
+  let defaults;
   try {
     const state = await getState();
-    const { defaults, contest, uncertifiedContests } = state;
+    const { contest, uncertifiedContests } = state;
+    ({ defaults } = state);
     if (contest) {
-      res.status(400).send(`"${contest.name}" has already been started.`);
+      res.status(400).send(getAlreadyStartedError(contest.name));
       return;
     }
     const error = getUncertifiedError(uncertifiedContests) || getBodyError(body, state);
@@ -151,6 +160,11 @@ exports.post = async ({ body }, res) => {
   } catch (err) {
     if (err.name === 'NoCandidatesError') {
       res.status(400).send(err.message);
+      return;
+    }
+    // Another moderator's Start created the contest after this request's check.
+    if (err.code === UNIQUE_VIOLATION && defaults) {
+      res.status(400).send(getAlreadyStartedError(defaults.name));
       return;
     }
     logger.error(`Error posting /mod/bestOfYear: ${err.message || err}`);
