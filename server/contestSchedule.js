@@ -12,6 +12,7 @@
  * @exports getDefaultContestDates
  * @exports getMonthBounds
  * @exports getMonthRangeError
+ * @exports getNextContestOverlapError
  * @exports getPastMonthError
  * @exports getScheduleOrderError
  */
@@ -19,6 +20,7 @@
 const {
   addMonths,
   format,
+  isAfter,
   isBefore,
   isValid,
   parseISO,
@@ -30,7 +32,8 @@ const { zonedTimeToUtc } = require('date-fns-tz');
 const TIME_ZONE = 'America/New_York';
 // Best of Year has always opened and closed at 9 PM Pacific.
 const BEST_OF_YEAR_TIME_ZONE = 'America/Los_Angeles';
-const BEST_OF_YEAR_DAY = 23;
+// The contest is dated the day its voting opens, as in create_best_of_year_contest.
+const BEST_OF_YEAR_DATE_AND_VOTE_START_DAY = 23;
 const BEST_OF_YEAR_VOTE_END_DAY = 27;
 const BEST_OF_YEAR_VOTE_TIME = '21:00:00';
 
@@ -80,11 +83,11 @@ exports.getBestOfYearDefaults = (year) => {
   return {
     id: `best${String(year).slice(-2)}`,
     name: `Best of ${year}`,
-    date: `${year}-12-${BEST_OF_YEAR_DAY}`,
+    date: `${year}-12-${BEST_OF_YEAR_DATE_AND_VOTE_START_DAY}`,
     // Matches create_best_of_year_contest's prompt, and describes the best_of_year view's
     // selection: update it if the view changes.
     prompt: `Vote for the best flag of ${year}. The entries are every contest's top three finishers this year, plus the best entry from each of the year's top 30 contestants.`,
-    voteStart: atVoteTime(BEST_OF_YEAR_DAY),
+    voteStart: atVoteTime(BEST_OF_YEAR_DATE_AND_VOTE_START_DAY),
     voteEnd: atVoteTime(BEST_OF_YEAR_VOTE_END_DAY),
   };
 };
@@ -188,6 +191,18 @@ exports.getMonthRangeError = ({
   }
   return null;
 };
+
+/**
+ * Checks that a contest's voting ends by the time the next contest's submissions open.
+ *
+ * @param {string|Date} voteEnd
+ * @param {{ name: string, submissionStart: Date }|null} nextContest
+ * @returns {string|null} An error message, or null if there's no next contest or no overlap.
+ */
+exports.getNextContestOverlapError = (voteEnd, nextContest) => (nextContest
+  && isAfter(new Date(voteEnd), nextContest.submissionStart)
+  ? `Vote end can't be after "${nextContest.name}"'s submissions open.`
+  : null);
 
 /**
  * Checks that a contest's month isn't already in the past. Compared in the server's
