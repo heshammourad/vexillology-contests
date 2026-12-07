@@ -8,7 +8,6 @@ import format from 'date-fns/format';
 import getDate from 'date-fns/getDate';
 import isAfter from 'date-fns/isAfter';
 import isBefore from 'date-fns/isBefore';
-import isValid from 'date-fns/isValid';
 import parseISO from 'date-fns/parseISO';
 import startOfMonth from 'date-fns/startOfMonth';
 import subMinutes from 'date-fns/subMinutes';
@@ -21,6 +20,13 @@ const DATETIME_LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
 const LAST_DAY_TO_DEFAULT_TO_CURRENT_MONTH = 7;
 
 export const getContestDate = (month) => `${month}-01`;
+
+// A datetime-local value or server timestamp as a Date, or null if it's empty or invalid. A
+// datetime-local value has no offset, so it's read as local time.
+export const toDate = (value) => {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+};
 
 export const getCurrentMonth = () => format(new Date(), MONTH_FORMAT);
 
@@ -84,8 +90,8 @@ const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
  * @returns {string|null}
  */
 export const getScheduleHint = (field, value) => {
-  const date = value ? parseISO(value) : null;
-  if (!date || !isValid(date)) {
+  const date = toDate(value);
+  if (!date) {
     return null;
   }
   const closes = CLOSING_FIELDS.includes(field);
@@ -101,16 +107,18 @@ export const getScheduleHint = (field, value) => {
 
 /**
  * Checks that the submission/vote windows are in order and, once the month's bounds are
- * known, that submission end and the vote window fall within the month (ET). Submission
- * start may open before the month, but not before the previous contest's voting ends, and
- * voting must end before the next contest's submissions open. Mirrors the server's checks.
+ * known, that submission end and the vote window fall within the month (ET). The contest
+ * may open before the month, but not before the previous contest's voting ends, and voting
+ * must end before the next contest's submissions open. A contest opens with its submissions,
+ * or with its voting when it has no submission window (Best of Year). Mirrors the server's
+ * checks.
  *
- * @param {Object} schedule - datetime-local values for the four fields.
- * @param {Object} monthSchedule - The /mod/contestSchedule response for the month.
+ * @param {Object} schedule - datetime-local values or Dates for the four fields.
+ * @param {Object} monthSchedule - The /mod/contestSchedule response for the month, or any
+ *   object with its neighbouring-contest fields.
  * @returns {Object} A map of field name to error message.
  */
 export const getScheduleErrors = (schedule, monthSchedule) => {
-  const toDate = (value) => (value ? new Date(value) : null);
   const submissionStart = toDate(schedule.submissionStart);
   const submissionEnd = toDate(schedule.submissionEnd);
   const voteStart = toDate(schedule.voteStart);
@@ -124,14 +132,6 @@ export const getScheduleErrors = (schedule, monthSchedule) => {
     || (!isBefore(value, monthStart) && isBefore(value, monthEnd));
 
   const errors = {};
-  if (
-    submissionStart
-    && previousVoteEnd
-    && isBefore(submissionStart, previousVoteEnd)
-  ) {
-    errors.submissionStart = `Can't be before "${monthSchedule.previousContestName}"'s voting window ends.`;
-  }
-
   if (
     submissionStart
     && submissionEnd
@@ -158,6 +158,19 @@ export const getScheduleErrors = (schedule, monthSchedule) => {
     && isAfter(voteEnd, nextSubmissionStart)
   ) {
     errors.voteEnd = `Can't be after "${monthSchedule.nextContestName}"'s submissions open.`;
+  }
+
+  const openingField = submissionStart ? 'submissionStart' : 'voteStart';
+  const opensAt = submissionStart || voteStart;
+  if (
+    !errors[openingField]
+    && opensAt
+    && previousVoteEnd
+    && isBefore(opensAt, previousVoteEnd)
+  ) {
+    errors[
+      openingField
+    ] = `Can't be before "${monthSchedule.previousContestName}"'s voting window ends.`;
   }
 
   return errors;
