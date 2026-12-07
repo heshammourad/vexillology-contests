@@ -54,6 +54,23 @@
       }
     ],
     "react/jsx-uses-react": "off",
+    "react/no-multi-comp": "error",
     "react/react-in-jsx-scope": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/App.jsx",
+        "src/components/AccountMenu.jsx",
+        "src/components/ContestReminders.jsx",
+        "src/components/ListItemLink.jsx",
+        "src/components/MenuItemLink.jsx",
+        "src/components/ModeratorMenu.jsx",
+        "src/pages/mod/analyzeVotes/AnalyzeVotes.jsx"
+      ],
+      "rules": {
+        "react/no-multi-comp": "off"
+      }
+    }
+  ]
 }
