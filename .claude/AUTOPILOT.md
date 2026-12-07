@@ -109,7 +109,14 @@ Then add `autopilot` and `needs-input`, and stop.
   - Split it the way CLAUDE.md's rule 4 says, typically backend first and frontend second, so that
     every PR builds and passes CI on its own.
   - Base the first PR on `master` and each later one on the branch before it. Open them all in the
-    same run (hard rule 1), and label each `autopilot`. Your run's own branch holds the top PR.
+    same run (hard rule 1), and label each `autopilot`.
+  - Your run's own branch holds the top PR, and `git-push.sh` pushes only there (see below). Build
+    the stack bottom up on that branch. Commit the lowest PR's changes first, push, and create
+    that PR's branch at the commit with `gh api
+    repos/heshammourad/vexillology-contests/git/refs -f ref=refs/heads/<branch> -f sha=<commit>`.
+    Repeat for each PR between it and the top one, then commit the top PR's changes and push. Creating a new branch
+    this way, in the run that opens the stack, is the only exception to pushing only to your own
+    branch. Never use `gh api` to update a branch that already exists.
   - Only the last PR carries `Closes #N`. The others say `Part of #N`, and every body names its
     place in the stack with links (`1 of 2: #M → #M2`). Hesham merges them bottom up.
 - **Once a stack is open, each run works on one PR in it**: the one it was started from.
@@ -148,8 +155,9 @@ Then add `autopilot` and `needs-input`, and stop.
 - Update CLAUDE.md in the same PR when the change makes any of it untrue.
 - **Update the tracker in the same action.** Edit only that issue's line, adding
   `_(PR #M open: <one line>)_`, or for a stack `_(PRs #M, #M2 open: <one line>)_`. Read the body
-  with `gh issue view T --json body | jq -j .body > body.md`, change that line, and write it back
-  with `gh issue edit T --body-file body.md`. Then re-read the body the same way and diff it
+  with `gh issue view T --json body | jq -j .body > "$RUNNER_TEMP/body.md"` (outside the
+  checkout, so it can't be committed), change that line, and write it back with
+  `gh issue edit T --body-file "$RUNNER_TEMP/body.md"`. Then re-read the body the same way and diff it
   against what you read: every other line must be byte-identical. Use `jq -j`, not `--jq .body`:
   `--jq` adds a trailing newline, which gets written back and piles up at the end of the body with
   every edit.
