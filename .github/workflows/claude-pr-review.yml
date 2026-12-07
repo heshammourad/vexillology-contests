@@ -54,6 +54,7 @@ jobs:
           fetch-depth: 1
 
       - name: Run Claude PR Review
+        id: claude
         if: steps.author.outputs.skip != 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -105,8 +106,24 @@ jobs:
             `gh pr comment <PR NUMBER> --body "..."`. Do not submit a formal
             GitHub review, and do not leave inline comments.
 
-          # A different, stronger model than the one that writes Autopilot's changes (claude.yml and
-          # autopilot.yml pin claude-opus-5-5), so the review doesn't share the author's blind spots.
+          # No --model: the action's default (claude-sonnet-5-5 as of 2026-12) is covered by the
+          # subscription behind CLAUDE_CODE_OAUTH_TOKEN, and it differs from the claude-opus-5-5 that
+          # claude.yml and autopilot.yml pin. claude-fable-5-2 needs paid usage credits, about 4x the
+          # cost per review, so #613's pin to it was reverted.
           claude_args: |
-            --model claude-fable-5-2
             --allowedTools "Read,Grep,Glob,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      # The action logs only `is_error: true` when a run fails, not why. Print the run's final result
+      # text, which holds the API's error message. Only that field: the repo is public, so its logs
+      # are too, and `show_full_output` would publish every tool output in the run.
+      - name: Show why the review failed
+        if: failure() && steps.claude.outcome == 'failure'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          file="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          if [ -f "$file" ]; then
+            jq -r '.[] | select(.type == "result") | .result // "(no result text)"' "$file"
+          else
+            echo "No execution file at $file"
+          fi
