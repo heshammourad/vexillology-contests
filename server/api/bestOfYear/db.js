@@ -1,0 +1,117 @@
+/**
+ * @file Exposes the database queries behind the moderator Best of Year page.
+ */
+
+const db = require('../../db');
+const { CONTEST_ENV_LEVEL } = require('../../env');
+
+// The best_of_year view picks this calendar year's candidates; the page and the start
+// endpoint both read it, so the contest is seeded with what the moderator previewed.
+const INSERT_CANDIDATES = `INSERT INTO contest_entries (contest_id, entry_id)
+  SELECT $1, entry_id FROM best_of_year
+  ON CONFLICT (contest_id, entry_id) DO NOTHING`;
+
+/**
+ * Retrieves the current calendar year by the database's clock, which the best_of_year view
+ * uses, so the page's year always matches its candidates.
+ *
+ * @returns {Promise<number|undefined>}
+ */
+exports.getCurrentYear = async () => {
+  const row = await db.select(
+    'SELECT EXTRACT(YEAR FROM now())::int AS year',
+    [],
+    true,
+  );
+  return row?.year;
+};
+
+/**
+ * Retrieves the Best of Year candidates, flagging those already in the given contest.
+ *
+ * @param {string} contestId - The year's Best of Year contest id, whether or not it exists.
+ * @returns {Promise<Array<Object>>}
+ */
+exports.getCandidates = async (contestId) => db.select(
+  `SELECT
+     b.entry_id,
+     b."user",
+     b.contest_name,
+     b.entry_name,
+     b.average,
+     (ce.entry_id IS NOT NULL) AS in_contest
+   FROM best_of_year b
+   LEFT JOIN contest_entries ce
+     ON ce.entry_id = b.entry_id AND ce.contest_id = $1
+   ORDER BY b.average DESC, b.entry_name`,
+  [contestId],
+);
+
+/**
+ * Retrieves the regular contests dated in the given year whose results aren't certified,
+ * counting only contests visible at this environment's contest level.
+ *
+ * @param {number} year
+ * @returns {Promise<Array<{ id: string, name: string }>>}
+ */
+exports.getUncertifiedContestsForYear = async (year) => db.select(
+  `SELECT id, name
+   FROM contests
+   WHERE year_end = false
+     AND results_certified = false
+     AND env_level >= $1
+     AND EXTRACT(YEAR FROM date) = $2
+   ORDER BY date`,
+  [CONTEST_ENV_LEVEL, year],
+);
+
+/**
+ * Retrieves a contest with its entry count, for showing an existing Best of Year contest.
+ *
+ * @param {string} id
+ * @returns {Promise<Object|null>}
+ */
+exports.getContestWithEntryCount = async (id) => db.select(
+  `SELECT
+     c.id,
+     c.name,
+     c.prompt,
+     c.vote_start,
+     c.vote_end,
+     (SELECT COUNT(*)::int FROM contest_entries ce WHERE ce.contest_id = c.id) AS entry_count
+   FROM contests c
+   WHERE c.id = $1`,
+  [id],
+  true,
+);
+
+/**
+ * Creates the Best of Year contest and seeds its entries from the best_of_year view, in one
+ * transaction. It has no submission window. Rolls back, and throws a NoCandidatesError, if
+ * the view has no entries to seed.
+ *
+ * @param {Object} contest
+ * @returns {Promise<number>} The number of entries added.
+ */
+exports.createBestOfYearContest = async ({
+  id,
+  name,
+  date,
+  prompt,
+  voteStart,
+  voteEnd,
+}) => db.tx(async (t) => {
+  await t.none(
+    `INSERT INTO contests
+       (id, name, date, year_end, prompt, submission_start, submission_end, vote_start, vote_end)
+     VALUES ($1, $2, $3, true, $4, NULL, NULL, $5, $6)`,
+    [id, name, date, prompt, voteStart, voteEnd],
+  );
+  const { rowCount } = await t.result(INSERT_CANDIDATES, [id]);
+  if (!rowCount) {
+    const err = new Error('There are no Best of Year candidates to add.');
+    err.name = 'NoCandidatesError';
+    throw err;
+  }
+  return rowCount;
+});

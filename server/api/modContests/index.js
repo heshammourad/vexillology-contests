@@ -6,6 +6,7 @@ const {
   getDefaultContestDates,
   getMonthBounds,
   getMonthRangeError,
+  getNextContestOverlapError,
   getPastMonthError,
   getScheduleOrderError,
 } = require('../../contestSchedule');
@@ -139,10 +140,7 @@ const getOtherContestsError = async ({
   ) {
     return `Submission start can't be before "${previousContest.name}"'s voting window ends.`;
   }
-  if (nextContest && isAfter(new Date(voteEnd), nextContest.submissionStart)) {
-    return `Vote end can't be after "${nextContest.name}"'s submissions open.`;
-  }
-  return null;
+  return getNextContestOverlapError(voteEnd, nextContest);
 };
 
 // A contest's id comes from its month (e.g. nov26), but another row can already have it,
@@ -153,8 +151,8 @@ const getIdTakenError = async (id) => ((await getContestById(id))
 
 /**
  * Loads a contest this page may manage, or sends the 404/400 response and returns null.
- * Year-end (Best of) contests are created by create_best_of_year_contest on a fixed schedule
- * that doesn't start on the 1st, which the page's month picker can't represent.
+ * Year-end (Best of) contests belong to the Best of Year page (../bestOfYear), and their
+ * schedule doesn't start on the 1st, which this page's month picker can't represent.
  */
 const getManageableContest = async (id, res) => {
   const contest = await getContestById(id);
