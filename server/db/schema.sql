@@ -141,7 +141,7 @@ CREATE TABLE "vexillology_contests"."votes" (
 
 -- Foreign keys
 
-ALTER TABLE "vexillology_contests"."contest_categories" ADD CONSTRAINT "contest_categories_fk" FOREIGN KEY (contest_id) REFERENCES vexillology_contests.contests(id);
+ALTER TABLE "vexillology_contests"."contest_categories" ADD CONSTRAINT "contest_categories_fk" FOREIGN KEY (contest_id) REFERENCES vexillology_contests.contests(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 ALTER TABLE "vexillology_contests"."contest_entries" ADD CONSTRAINT "contest_entries_fk" FOREIGN KEY (contest_id, category) REFERENCES vexillology_contests.contest_categories(contest_id, category) ON UPDATE CASCADE ON DELETE SET NULL;
 
@@ -158,78 +158,6 @@ ALTER TABLE "vexillology_contests"."users" ADD CONSTRAINT "users_user_role_fk" F
 ALTER TABLE "vexillology_contests"."votes" ADD CONSTRAINT "votes_fk" FOREIGN KEY (contest_id, entry_id) REFERENCES vexillology_contests.contest_entries(contest_id, entry_id);
 
 -- Functions
-
-CREATE OR REPLACE FUNCTION vexillology_contests.add_contest(p_name character varying, p_date character varying, p_prompt character varying, p_id character varying, p_year_end boolean, p_submission_start timestamp with time zone, p_submission_end timestamp with time zone, p_vote_start timestamp with time zone, p_vote_end timestamp with time zone, p_categories text[] DEFAULT NULL::text[])
- RETURNS void
- LANGUAGE plpgsql
-AS $function$
-DECLARE
-    v_date DATE;
-    v_category TEXT;
-BEGIN
-    -- VALIDATION: all scheduling defaults are now resolved by the caller
-    -- (see server/contestSchedule.js), so every value here must be provided.
-    IF p_name IS NULL OR TRIM(p_name) = '' THEN
-        RAISE EXCEPTION 'p_name is required and cannot be empty';
-    END IF;
-
-    IF p_date IS NULL OR TRIM(p_date) = '' THEN
-        RAISE EXCEPTION 'p_date is required and cannot be empty';
-    END IF;
-
-    IF p_prompt IS NULL OR TRIM(p_prompt) = '' THEN
-        RAISE EXCEPTION 'p_prompt is required and cannot be empty';
-    END IF;
-
-    IF p_id IS NULL OR TRIM(p_id) = '' THEN
-        RAISE EXCEPTION 'p_id is required and cannot be empty';
-    END IF;
-
-    IF p_submission_start IS NULL OR p_submission_end IS NULL
-        OR p_vote_start IS NULL OR p_vote_end IS NULL THEN
-        RAISE EXCEPTION 'submission/vote start and end timestamps are required';
-    END IF;
-
-    v_date := p_date::DATE;
-
-    INSERT INTO vexillology_contests.contests (
-        id,
-        name,
-        date,
-        year_end,
-        prompt,
-        submission_start,
-        submission_end,
-        vote_start,
-        vote_end
-    )
-    VALUES (
-        p_id,
-        p_name,
-        v_date,
-        coalesce(p_year_end, false),
-        p_prompt,
-        p_submission_start,
-        p_submission_end,
-        p_vote_start,
-        p_vote_end
-    );
-
-    IF p_categories IS NOT NULL THEN
-        FOREACH v_category IN ARRAY p_categories
-        LOOP
-            INSERT INTO vexillology_contests.contest_categories (
-                contest_id,
-                category
-            )
-            VALUES (
-                p_id,
-                v_category
-            );
-        END LOOP;
-    END IF;
-END;
-$function$;
 
 CREATE OR REPLACE FUNCTION vexillology_contests.backup_data(dest_schema text, p_truncate boolean DEFAULT false)
  RETURNS void
@@ -383,8 +311,6 @@ DECLARE
     v_contest_date DATE;
     v_contest_name VARCHAR;
     v_contest_prompt VARCHAR;
-    v_sub_start TIMESTAMPTZ;
-    v_sub_end TIMESTAMPTZ;
     v_vote_start TIMESTAMPTZ;
     v_vote_end TIMESTAMPTZ;
 BEGIN
@@ -398,21 +324,15 @@ BEGIN
     v_contest_id := 'best' || RIGHT(p_year::text, 2);
     -- Example: Best of 2024
     v_contest_name := 'Best of ' || p_year::text;
-    -- add_contest requires a prompt. Markdown, shown on the contest page.
+    -- Markdown, shown on the contest page.
     -- Describes the best_of_year view's selection: update it if the view changes.
     v_contest_prompt := 'Vote for the best flag of ' || p_year::text || '. The entries are every '
         || 'contest''s top three finishers this year, plus the best entry from each of the year''s '
         || 'top 30 contestants.';
 
-    -- 3. Define the Schedule
-    -- Based on your example, the "Date" is Dec 23rd.
+    -- 3. Define the Schedule. There is no submission window: the entries come from the
+    -- best_of_year view.
     v_contest_date := make_date(p_year, 12, 23);
-
-    -- Submission Start: Nov 30th @ 9PM PST
-    v_sub_start := (make_date(p_year, 11, 30) || ' 21:00:00')::TIMESTAMPTZ AT TIME ZONE 'America/Los_Angeles';
-
-    -- Submission End: Dec 16th @ 9PM PST
-    v_sub_end := (make_date(p_year, 12, 16) || ' 21:00:00')::TIMESTAMPTZ AT TIME ZONE 'America/Los_Angeles';
 
     -- Vote Start: Dec 23rd @ 9PM PST
     v_vote_start := (v_contest_date || ' 21:00:00')::TIMESTAMPTZ AT TIME ZONE 'America/Los_Angeles';
@@ -420,25 +340,29 @@ BEGIN
     -- Vote End: Dec 27th @ 9PM PST
     v_vote_end := (make_date(p_year, 12, 27) || ' 21:00:00')::TIMESTAMPTZ AT TIME ZONE 'America/Los_Angeles';
 
-    -- 4. Call existing add_contest function
-    PERFORM add_contest(
-        p_name := v_contest_name,
-        p_date := v_contest_date::VARCHAR,
-        p_prompt := v_contest_prompt,
-        p_id := v_contest_id,
-        p_year_end := TRUE,
-        p_submission_start := v_sub_start,
-        p_submission_end := v_sub_end,
-        p_vote_start := v_vote_start,
-        p_vote_end := v_vote_end,
-        p_categories := NULL
+    -- 4. Create the contest
+    INSERT INTO contests (
+        id,
+        name,
+        date,
+        year_end,
+        prompt,
+        submission_start,
+        submission_end,
+        vote_start,
+        vote_end
+    )
+    VALUES (
+        v_contest_id,
+        v_contest_name,
+        v_contest_date,
+        TRUE,
+        v_contest_prompt,
+        NULL,
+        NULL,
+        v_vote_start,
+        v_vote_end
     );
-
-    -- add_contest's body may still name a fixed schema. If the contest didn't land in this
-    -- one, raise, which rolls back whatever add_contest wrote elsewhere.
-    IF NOT EXISTS (SELECT 1 FROM contests WHERE id = v_contest_id) THEN
-        RAISE EXCEPTION 'add_contest did not create contest % in schema %', v_contest_id, current_schema();
-    END IF;
 
     -- 5. Populate contest_entries from the best_of_year view
     INSERT INTO contest_entries (contest_id, entry_id)

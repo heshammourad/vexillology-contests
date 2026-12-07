@@ -20,6 +20,7 @@ In dev, the React dev server (port 3000) proxies API calls to the Express server
 - `npm install` — install server deps
 - `npm start` — start the Express server (`node server`)
 - `npm run build` — installs and builds the React UI (`cd react-ui && npm install && npm run build`); this is what Heroku runs
+- `npm run dev` — run the server with nodemon, loading `.env` with Node's `--env-file` (no Heroku CLI needed). Use this for day-to-day development: under Node 26, Heroku CLI 11.8.1 can crash `heroku local` with `ERR_INVALID_STATE` on its own `autoupdate.log`
 - `npm run heroku` — run via `heroku local` with nodemon, for testing Procfile/env behavior locally
 
 ### react-ui
@@ -36,7 +37,7 @@ There is no top-level test command for the server package. The only test is reac
 
 ### CI
 
-`.github/workflows/ci.yml` runs on every PR and on `master`: `npx eslint server --max-warnings=0`, `npm run lint -- --max-warnings=0` in `react-ui/`, and `CI=false npm run build` in `react-ui/`. Run the same before pushing. `CI=false` matches Heroku's build; with `CI=true`, CRA turns the expected warning from `env.js`'s optional `require('./env.personal')` into an error. `claude-pr-review.yml` also posts a Claude review on non-bot PRs.
+`.github/workflows/ci.yml` runs on every PR and on `master`: `npx eslint server --max-warnings=0`, `npm run lint -- --max-warnings=0` in `react-ui/`, and `CI=false npm run build` in `react-ui/`. Run the same before pushing. `CI=false` matches Heroku's build; with `CI=true`, CRA turns the expected warning from `env.js`'s optional `require('./env.personal')` into an error. `ci.yml`'s `check` job is a required status check on `master`. `claude-pr-review.yml` also posts a Claude review on every PR except other bots' (Dependabot's); Autopilot's PRs, opened by `claude[bot]`, get one too.
 
 ### Git workflow
 
@@ -107,7 +108,7 @@ All schema objects live in the `vexillology_contests` Postgres schema (mirrored 
 **Database function or app code** (decided 2026-10-20). Write queries in the app by default (`server/db/queries.js`, `server/api/*/db.js`). There they're versioned, reviewed in PRs and visible to Autopilot, which can't reach the database, and they can't drift between the staging and production schemas the way a hand-applied function can. That goes double for plain selects without many joins or nested queries. Put the logic in a Postgres function or view only when:
 
 - it saves round trips that matter for performance, or
-- it's a multi-step write that must be atomic **and** has to run outside the app too (by hand from a SQL console, or from another database function). If only the app runs it, use a transaction in code (pg-promise's `tx`, which `server/db/index.js` exports once the #198 branch lands).
+- it's a multi-step write that must be atomic **and** has to run outside the app too (by hand from a SQL console, or from another database function). If only the app runs it, use a transaction in code (pg-promise's `tx`, exported by `server/db/index.js`).
 
 Moderation logic follows the rules in the paragraph above. A function that already exists stays until the work that touches it moves it.
 
@@ -133,11 +134,10 @@ Moderation logic follows the rules in the paragraph above. A function that alrea
 **Key functions (called from `server/db/`):**
 
 - `has_user_permission(username, permission)` — used by `requireRole` middleware to check a user's role against `user_roles`.
-- `add_contest(...)` — creates a new contest + categories. The moderator Manage Contests page that will use it (`react-ui/src/pages/mod/contests/`, `server/api/modContests.js`) is still on the `add_contest` branch, not master (#198).
-- `get_contest_results(...)` — full per-entry results (rank, votes, average, per-rating-value counts) for the moderator contest summary.
+- `get_contest_results(...)` — full per-entry results (rank, votes, average, per-rating-value counts) for the moderator contest summary, which passes it the contest from `getSummaryContest()` (latest `date`), not `getCurrentContest()` (latest `submission_start`, used by `/submission` and Review Submissions).
 - `copy_contest(id)` — copies one contest + its categories from the prod schema into `vexillology_contests_staging`, for testing a real contest's data in staging.
 - `backup_data(dest_schema, truncate)` — generic cross-schema sync: copies `user_roles`, `users`, `background_colors`, `contests`, `contest_categories`, `entries`, `contest_entries`, `votes` from the current schema into `dest_schema` (upserting on primary key), then refreshes every materialized view in `dest_schema`. This is the mechanism behind staging's periodic refresh from prod.
-- `create_best_of_year_contest(year)` — builds the annual "Best of \<year\>" contest by calling `add_contest` with a fixed December schedule and seeding its entries from the `best_of_year` view.
+- `create_best_of_year_contest(year)` — builds the annual "Best of \<year\>" contest with fixed December vote dates and no submission window, and seeds its entries from the `best_of_year` view.
 - `update_vote_timestamp()` — trigger function that stamps `votes.last_modified` on write.
 
 ## Backend architecture (`server/`)
@@ -154,7 +154,7 @@ Moderation logic follows the rules in the paragraph above. A function that alrea
   - `requireModerator` — `requireAuthentication` + DB check against `users.moderator`.
   - `requireRole(role)` — `requireAuthentication` + `has_user_permission($1, $2)` Postgres function check; roles are the `UserPermissions` enum (`server/db/userPermissions.js`): `access_fairness_tools`, `disqualify_entries`, `review_submissions`, `participate_in_contest`, `view_scores`.
   - `validation.js` exports `checkRequiredFields(...)`, used as route middleware to 400 on missing body fields.
-- `db/index.js` — thin `pg-promise` wrapper exporting `select`/`insert`/`update`/`del`/`any`/`none`. Automatically camelizes returned column names (`receive` hook). `DATABASE_SCHEMA` from `.env` sets the Postgres search path. Prefer these helpers over raw `pgp` calls; `db/queries.js` holds larger/shared SQL.
+- `db/index.js` — thin `pg-promise` wrapper exporting `select`/`insert`/`update`/`del`/`any`/`none`/`tx`. Automatically camelizes returned column names (`receive` hook). `DATABASE_SCHEMA` from `.env` sets the Postgres search path. Prefer these helpers over raw `pgp` calls; `db/queries.js` holds larger/shared SQL.
 - `reddit.js` — snoowrap wrapper for Reddit API/OAuth (user lookup, token refresh).
 - `firebase.js` / `imgur.js` — third-party integrations (upload tokens; legacy Imgur reads for old contest data).
 - `logger.js` — Winston logger factory (`createLogger(label, opts)`), level from `LOG_LEVEL` env var.
