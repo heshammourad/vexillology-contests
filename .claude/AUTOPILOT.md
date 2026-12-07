@@ -87,8 +87,8 @@ Post exactly one, on the issue, in this order:
 1. **What I found**: the relevant code, by file, and how it behaves today. Say where the issue body
    no longer matches the code.
 2. **What I'll do**: the change, file by file. Say where it departs from the issue body, and why.
-   If it will run past CLAUDE.md's size limit (Code standards, rule 4), say how you'll split it
-   into a stack and which files go in which PR.
+   If CLAUDE.md's rule 4 (Code standards) says to split it, say how you'll split it into a stack
+   and which files go in which PR. If it will be over about 400 lines as one PR, say why.
 3. **Database changes**: the `server/db/changes/` file you'll add and what it does, or "None".
 4. **Decisions I need**: numbered, each with your recommendation, so that `go` alone accepts them
    all. Write "None" if there are none.
@@ -104,8 +104,10 @@ Then add `autopilot` and `needs-input`, and stop.
   or against the PR's base) against CLAUDE.md's **Code standards**, and fix every violation. Look
   for an existing helper or component before keeping one you wrote. `claude-pr-review.yml`
   checks the same rules, and each one it catches, or Hesham does, costs a review round trip.
-- **Split large work into a stack.** If the diff is over about 400 changed lines (not counting
-  lockfiles or `server/db/schema.sql`), open it as a stack of PRs instead of one:
+- **Split large work into a stack** when CLAUDE.md's rule 4 says to: from about 600 changed lines of
+  code (not counting Markdown files, lockfiles or `server/db/schema.sql`), or over about 400 when a
+  split would make it easier to review. If you keep one PR over 400, say why in its body.
+  Otherwise, open a stack:
   - Split it the way CLAUDE.md's rule 4 says, typically backend first and frontend second, so that
     every PR builds and passes CI on its own.
   - Base the first PR on `master` and each later one on the branch before it. Open them all in the
