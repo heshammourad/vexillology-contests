@@ -12,6 +12,7 @@ const {
   getScheduleOrderError,
 } = require('../../contestSchedule');
 const { createLogger } = require('../../logger');
+const { generateImagePath } = require('../../util');
 const { getNextContest, getPreviousContest } = require('../modContests/db');
 
 const {
@@ -115,7 +116,10 @@ exports.get = async (req, res) => {
       year,
       defaults,
       contest,
-      candidates,
+      candidates: candidates.map((candidate) => ({
+        ...candidate,
+        imagePath: generateImagePath(candidate.entryId),
+      })),
       uncertifiedContests,
       previousContestName: previousContest?.name || null,
       previousContestVoteEnd: previousContest?.voteEnd || null,

@@ -8,6 +8,16 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import PropTypes from 'prop-types';
 
+import types from '../../../common/types';
+import { EntryThumbnail } from '../../../components';
+
+const getQualification = (isTopThree, isTopContestantBest) => {
+  if (isTopThree && isTopContestantBest) {
+    return 'Both';
+  }
+  return isTopThree ? 'Top 3' : 'Best flag';
+};
+
 function CandidatesTable({ candidates, showInContest }) {
   if (!candidates.length) {
     return (
@@ -18,13 +28,15 @@ function CandidatesTable({ candidates, showInContest }) {
     );
   }
   return (
-    <TableContainer component={Paper}>
-      <Table size="small" aria-label="Best of Year candidates">
+    <TableContainer component={Paper} sx={{ maxHeight: 'calc(100vh - 160px)' }}>
+      <Table size="small" stickyHeader aria-label="Best of Year candidates">
         <TableHead>
           <TableRow>
+            <TableCell align="center">Flag</TableCell>
             <TableCell>Entry</TableCell>
             <TableCell>User</TableCell>
             <TableCell>Contest</TableCell>
+            <TableCell>Qualified by</TableCell>
             <TableCell align="right">Average</TableCell>
             {showInContest && <TableCell>In contest</TableCell>}
           </TableRow>
@@ -32,15 +44,34 @@ function CandidatesTable({ candidates, showInContest }) {
         <TableBody>
           {candidates.map(
             ({
-              average, contestName, entryId, entryName, inContest, user,
+              average,
+              backgroundColor,
+              contestName,
+              entryId,
+              entryName,
+              imagePath,
+              inContest,
+              isTopContestantBest,
+              isTopThree,
+              user,
             }) => (
               <TableRow key={entryId}>
+                <TableCell align="center">
+                  <EntryThumbnail
+                    backgroundColor={backgroundColor}
+                    imagePath={imagePath}
+                    name={entryName}
+                  />
+                </TableCell>
                 <TableCell>{entryName}</TableCell>
                 <TableCell>{`u/${user}`}</TableCell>
                 <TableCell>{contestName}</TableCell>
+                <TableCell>
+                  {getQualification(isTopThree, isTopContestantBest)}
+                </TableCell>
                 <TableCell align="right">{average}</TableCell>
                 {showInContest && (
-                <TableCell>{inContest ? 'Yes' : 'No'}</TableCell>
+                  <TableCell>{inContest ? 'Yes' : 'No'}</TableCell>
                 )}
               </TableRow>
             ),
@@ -55,10 +86,14 @@ CandidatesTable.propTypes = {
   candidates: PropTypes.arrayOf(
     PropTypes.shape({
       average: PropTypes.string,
+      backgroundColor: types.backgroundColor,
       contestName: PropTypes.string,
       entryId: PropTypes.string.isRequired,
       entryName: PropTypes.string,
+      imagePath: PropTypes.string.isRequired,
       inContest: PropTypes.bool,
+      isTopContestantBest: PropTypes.bool,
+      isTopThree: PropTypes.bool,
       user: PropTypes.string,
     }),
   ).isRequired,
