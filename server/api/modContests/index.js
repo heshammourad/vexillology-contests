@@ -6,6 +6,7 @@ const {
   getDefaultContestDates,
   getMonthBounds,
   getMonthRangeError,
+  getNextContestOverlapError,
   getPastMonthError,
   getScheduleOrderError,
 } = require('../../contestSchedule');
@@ -139,10 +140,7 @@ const getOtherContestsError = async ({
   ) {
     return `Submission start can't be before "${previousContest.name}"'s voting window ends.`;
   }
-  if (nextContest && isAfter(new Date(voteEnd), nextContest.submissionStart)) {
-    return `Vote end can't be after "${nextContest.name}"'s submissions open.`;
-  }
-  return null;
+  return getNextContestOverlapError(voteEnd, nextContest);
 };
 
 // A contest's id comes from its month (e.g. nov26), but another row can already have it,

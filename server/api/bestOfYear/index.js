@@ -4,10 +4,11 @@
  * Manage Contests (../modContests) leaves out.
  */
 
-const { isAfter, isBefore } = require('date-fns');
+const { isBefore } = require('date-fns');
 
 const {
   getBestOfYearDefaults,
+  getNextContestOverlapError,
   getScheduleOrderError,
 } = require('../../contestSchedule');
 const { createLogger } = require('../../logger');
@@ -87,10 +88,7 @@ const getBodyError = (
   ) {
     return `Vote start can't be before "${previousContest.name}"'s voting window ends.`;
   }
-  if (nextContest && isAfter(new Date(voteEnd), nextContest.submissionStart)) {
-    return `Vote end can't be after "${nextContest.name}"'s submissions open.`;
-  }
-  return null;
+  return getNextContestOverlapError(voteEnd, nextContest);
 };
 
 const getUncertifiedError = (uncertifiedContests) => (uncertifiedContests.length
