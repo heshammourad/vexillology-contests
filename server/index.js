@@ -17,6 +17,7 @@ const {
   requireModerator,
   requireRole,
 } = require('./api/authentication');
+const bestOfYear = require('./api/bestOfYear');
 const contest = require('./api/contest');
 const contestSummary = require('./api/contestSummary');
 const contests = require('./api/contests');
@@ -129,6 +130,13 @@ if (!IS_DEV && cluster.isMaster) {
 
   modRouter.all('*', requireModerator);
   modRouter.route('/analyzeVotes/:id').get(analyzeVotes.get);
+  modRouter
+    .route('/bestOfYear')
+    .get(bestOfYear.get)
+    .post(
+      checkRequiredFields('prompt', 'voteStart', 'voteEnd'),
+      bestOfYear.post,
+    );
   modRouter
     .route('/contests')
     .get(modContests.getUncertified)
