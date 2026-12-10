@@ -4,8 +4,6 @@
  *  - FROM REDDIT: only applied to older contests before migration
  */
 
-const { randomUUID } = require('crypto');
-
 const { isFuture } = require('date-fns');
 const { keyBy } = require('lodash');
 const numeral = require('numeral');
@@ -185,7 +183,6 @@ exports.get = async ({ params: { contestId }, username }, res) => {
       localVoting,
       name,
       prompt,
-      requestId: randomUUID(),
       submissionEnd,
       submissionStart,
       subtext,
