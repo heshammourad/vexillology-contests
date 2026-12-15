@@ -82,7 +82,7 @@ function AuthorizeCallback() {
       case ACCESS_DENIED:
         return 'You must log in to your Reddit account to vote in contests. You may resume browsing, or try to log in again.';
       case DATA_ERROR:
-        return 'An error occurred reading data from Reddit. Please try again or resume browsing the error is fixed.';
+        return 'An error occurred reading data from Reddit. Please try again or resume browsing until the error is fixed.';
       default:
         return '';
     }
@@ -96,13 +96,13 @@ function AuthorizeCallback() {
       return;
     }
 
-    try {
-      if (!stateValues || !code) {
-        setErrorMessage(DATA_ERROR);
-        return;
-      }
+    if (!stateValues || !code) {
+      setErrorMessage(DATA_ERROR);
+      return;
+    }
 
-      retrieveAccessTokens(code).then(({ username, ...authTokens }) => {
+    retrieveAccessTokens(code)
+      .then(({ username, ...authTokens }) => {
         if (!authTokens.accessToken || !authTokens.refreshToken) {
           setErrorMessage(DATA_ERROR);
           return;
@@ -111,10 +111,11 @@ function AuthorizeCallback() {
         setAuthState({ authTokens, username, isLoggedIn: true });
 
         navigate(redirectPath, { replace: true, state: scrollState });
+      })
+      // A failed exchange (e.g. Reddit refusing the server) would otherwise leave a blank page
+      .catch(() => {
+        setErrorMessage(DATA_ERROR);
       });
-    } catch (e) {
-      setErrorMessage(DATA_ERROR);
-    }
   }, []);
 
   return (

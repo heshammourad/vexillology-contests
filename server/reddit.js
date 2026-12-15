@@ -28,9 +28,18 @@ const {
   WEB_APP_REFRESH_TOKEN,
 } = process.env;
 
+// Reddit's API rules ask for `<platform>:<app ID>:<version> (by /u/<username>)` and throttle or
+// block generic user agents, such as axios's default
+const userAgent = `node:com.vexillologycontests:v0.1.0${
+  REDDIT_USERNAME ? ` (by /u/${REDDIT_USERNAME})` : ''
+}`;
+
 const redditApi = axios.create({
   baseURL: 'https://www.reddit.com/api/v1',
-  headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  headers: {
+    'content-type': 'application/x-www-form-urlencoded',
+    'user-agent': userAgent,
+  },
   auth: { username: WEB_APP_CLIENT_ID, password: WEB_APP_CLIENT_SECRET },
 });
 
@@ -42,8 +51,6 @@ redditApi.interceptors.response.use((response) => {
   logger.debug(response);
   return response;
 });
-
-const userAgent = 'node:com.vexillologycontests:v0.1.0';
 
 /**
  * @param {object} [auth] user auth
