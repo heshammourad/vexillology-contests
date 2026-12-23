@@ -72,8 +72,16 @@ const getState = async () => {
   };
 };
 
-// Leaving the vote start out of a request opens voting immediately.
-const getVoteStartOrNow = ({ voteStart }) => (voteStart ? new Date(voteStart) : new Date());
+// Leaving the vote start out of a request opens voting immediately. If voting has already
+// opened, that keeps the saved start rather than moving it.
+const getVoteStartOrNow = ({ voteStart }, contest) => {
+  if (voteStart) {
+    return new Date(voteStart);
+  }
+  const now = new Date();
+  const savedVoteStart = contest?.voteStart;
+  return savedVoteStart && isBefore(savedVoteStart, now) ? savedVoteStart : now;
+};
 
 // The form's times are to the minute, so a saved start with seconds still counts as unchanged.
 // There's no contest yet when starting one, so any vote start is a change.
@@ -121,7 +129,7 @@ const getBodyError = (
  */
 const parseBody = (body, state) => {
   const { prompt, voteEnd } = body;
-  const voteStart = getVoteStartOrNow(body);
+  const voteStart = getVoteStartOrNow(body, state.contest);
   const error = getBodyError({ prompt, voteStart, voteEnd }, state);
   return error
     ? { error }
@@ -188,6 +196,10 @@ exports.get = async (req, res) => {
   }
 };
 
+/**
+ * Starts the year's Best of Year contest, seeded with the current candidates. Refused if it's
+ * already been started, or until every month has a certified contest.
+ */
 exports.post = async ({ body }, res) => {
   logger.debug(`Posting /mod/bestOfYear with body: ${JSON.stringify(body)}`);
   let defaults;
@@ -229,6 +241,9 @@ exports.post = async ({ body }, res) => {
   }
 };
 
+/**
+ * Edits the started contest's prompt and vote times. Refused once its results are certified.
+ */
 exports.put = async ({ body }, res) => {
   logger.debug(`Putting /mod/bestOfYear with body: ${JSON.stringify(body)}`);
   try {
