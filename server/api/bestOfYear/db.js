@@ -71,10 +71,10 @@ exports.getCandidates = async (contestId) => db.select(
  * happens if results change after the contest was seeded.
  *
  * @param {string} contestId
- * @returns {Promise<Array<{ entryName: string, user: string }>>}
+ * @returns {Promise<Array<{ entryId: string, entryName: string, user: string }>>}
  */
 exports.getNonCandidateEntries = async (contestId) => db.select(
-  `SELECT e.name AS entry_name, e."user"
+  `SELECT ce.entry_id, e.name AS entry_name, e."user"
    FROM contest_entries ce
    JOIN entries e ON e.id = ce.entry_id
    WHERE ce.contest_id = $1
