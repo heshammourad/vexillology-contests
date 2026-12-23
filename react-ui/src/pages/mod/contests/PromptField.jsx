@@ -6,7 +6,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PropTypes from 'prop-types';
 
-import { getContestDates } from '../../../common/contestDates';
+import getContestDates from '../../../common/contestDates';
 import snackbarTypes from '../../../common/snackbarTypes';
 import useCopyListForReddit from '../../../common/useCopyListForReddit';
 import {

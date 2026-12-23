@@ -4,39 +4,12 @@
 
 import subMinutes from 'date-fns/subMinutes';
 
-// Contest announcements name days in this time zone, and the default schedule's boundaries
-// are midnight here (see server/contestSchedule.js).
-const SCHEDULE_TIME_ZONE = 'America/New_York';
-const easternDay = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-});
-const easternTime = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  hour: 'numeric',
-  minute: '2-digit',
-});
-const easternHourMinute = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  hourCycle: 'h23',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-// A datetime-local value or server timestamp as a Date, or null if it's empty or invalid. A
-// datetime-local value has no offset, so it's read as local time.
-export const toDateOrNull = (value) => {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date : null;
-};
-
-export const isEasternMidnight = (date) => easternHourMinute.format(date) === '00:00';
-
-export const formatEasternDay = (date) => easternDay.format(date);
-
-export const formatEasternTime = (date) => `${easternTime.format(date)} ET`;
+import {
+  formatEasternDay,
+  formatEasternTime,
+  isEasternMidnight,
+  toDateOrNull,
+} from './dateUtils';
 
 // Midnight is ambiguous as a deadline, so a window that closes then is described as closing
 // at 11:59 PM the day before.
@@ -57,7 +30,7 @@ const formatOpening = (date) => (isEasternMidnight(date)
  *   voteStart and voteEnd.
  * @returns {{ label: string, text: string }[]}
  */
-export const getContestDates = (schedule) => {
+const getContestDates = (schedule) => {
   const submissionEnd = toDateOrNull(schedule.submissionEnd);
   const voteStart = toDateOrNull(schedule.voteStart);
   const voteEnd = toDateOrNull(schedule.voteEnd);
@@ -77,3 +50,5 @@ export const getContestDates = (schedule) => {
   }
   return dates;
 };
+
+export default getContestDates;

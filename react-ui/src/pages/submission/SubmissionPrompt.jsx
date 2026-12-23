@@ -4,7 +4,7 @@
 import PropTypes from 'prop-types';
 import { Outlet } from 'react-router-dom';
 
-import { getContestDates } from '../../common/contestDates';
+import getContestDates from '../../common/contestDates';
 import {
   ContestDates,
   ContestRulesLink,

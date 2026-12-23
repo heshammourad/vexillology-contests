@@ -17,11 +17,9 @@ import {
   formatEasternTime,
   isEasternMidnight,
   toDateOrNull,
-} from '../../../common/contestDates';
+} from '../../../common/dateUtils';
 
 const MONTH_FORMAT = 'yyyy-MM';
-// The value format of a datetime-local input.
-const DATETIME_LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
 
 // Past this day of the month, a new contest defaults to next month instead of this one.
 const LAST_DAY_TO_DEFAULT_TO_CURRENT_MONTH = 7;
@@ -50,14 +48,6 @@ export const getPastMonthError = (month) => {
     && isBefore(parseISO(getContestDate(month)), startOfMonth(new Date()));
   return isPast ? 'Contest month cannot be in the past.' : null;
 };
-
-// Converts a server timestamp into the browser-local value a datetime-local input expects.
-export const toDatetimeLocalValue = (timestamp) => (timestamp ? format(new Date(timestamp), DATETIME_LOCAL_FORMAT) : '');
-
-// Inverse of toDatetimeLocalValue. A datetime-local value has no timezone, so sending it as-is
-// would let the database reinterpret it in its own timezone; an ISO string keeps what the
-// moderator sees as what gets stored.
-export const toIsoString = (datetimeLocalValue) => (datetimeLocalValue ? parseISO(datetimeLocalValue).toISOString() : '');
 
 const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
 

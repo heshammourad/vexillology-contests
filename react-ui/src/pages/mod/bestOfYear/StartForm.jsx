@@ -8,7 +8,11 @@ import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isBefore from 'date-fns/isBefore';
 import { useState } from 'react';
 
-import { toDateOrNull } from '../../../common/contestDates';
+import {
+  toDateOrNull,
+  toDatetimeLocalValue,
+  toIsoString,
+} from '../../../common/dateUtils';
 import { postData } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
@@ -16,11 +20,7 @@ import ConfirmDialog from '../contests/ConfirmDialog';
 import FormStatusAlert from '../contests/FormStatusAlert';
 import PromptField from '../contests/PromptField';
 import ScheduleFields from '../contests/ScheduleFields';
-import {
-  getScheduleErrors,
-  toDatetimeLocalValue,
-  toIsoString,
-} from '../contests/contestFormUtils';
+import { getScheduleErrors } from '../contests/contestFormUtils';
 
 const PATH = '/mod/bestOfYear';
 

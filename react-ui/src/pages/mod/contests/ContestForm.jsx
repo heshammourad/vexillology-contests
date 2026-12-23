@@ -9,6 +9,7 @@ import isFuture from 'date-fns/isFuture';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { toDatetimeLocalValue, toIsoString } from '../../../common/dateUtils';
 import useFormState from '../../../common/useFormState';
 import { ProtectedRoute, SpinnerButton } from '../../../components';
 import { postData, putDataWithResponse } from '../../../data/api';
@@ -29,8 +30,6 @@ import {
   getMonthLabel,
   getPastMonthError,
   getScheduleErrors,
-  toDatetimeLocalValue,
-  toIsoString,
 } from './contestFormUtils';
 
 const FIELDS = ['name', 'month', 'prompt', ...Object.keys(SCHEDULE_FIELDS)];
