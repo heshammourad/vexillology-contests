@@ -7,9 +7,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import differenceInMinutes from 'date-fns/differenceInMinutes';
-import isBefore from 'date-fns/isBefore';
 import isFuture from 'date-fns/isFuture';
-import startOfMinute from 'date-fns/startOfMinute';
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
@@ -53,15 +51,15 @@ function BestOfYearForm({ contest, onClose }) {
   const isYearReady = !monthsWithoutContest.length && !uncertifiedContests.length;
   const canStart = isYearReady && candidates.length > 0;
 
-  const savedVoteStart = toDatetimeLocalValue(contest?.voteStart);
-  const canOpenNow = !isEditing || isFuture(new Date(contest.voteStart));
+  // Whether the saved contest's voting has opened, even if it's closed since.
+  const hasVotingOpened = isEditing && !isFuture(new Date(contest.voteStart));
 
   const [prompt, setPrompt] = useState(
     (isEditing ? contest.prompt : defaults.prompt) || '',
   );
   const [opensNow, setOpensNow] = useState(!isEditing);
   const [schedule, setSchedule] = useState({
-    voteStart: savedVoteStart,
+    voteStart: toDatetimeLocalValue(contest?.voteStart),
     voteEnd: toDatetimeLocalValue((contest || defaults).voteEnd),
   });
   const { voteStart, voteEnd } = schedule;
@@ -77,21 +75,36 @@ function BestOfYearForm({ contest, onClose }) {
     voteStart: opensNow ? new Date() : toDateOrNull(voteStart),
     voteEnd: toDateOrNull(voteEnd),
   };
-  // The server's checks, so the moderator sees problems before saving. A vote start that's
-  // already been saved can be in the past, but a new one can't.
+  // The server's checks, so the moderator sees problems before saving.
   const voteErrors = getScheduleErrors(voteDates, data);
   if (
-    !opensNow
-    && voteStart !== savedVoteStart
-    && voteDates.voteStart
-    && isBefore(voteDates.voteStart, startOfMinute(new Date()))
+    !hasVotingOpened
+    && voteDates.voteEnd
+    && !isFuture(voteDates.voteEnd)
+    && !voteErrors.voteEnd
   ) {
-    voteErrors.voteStart = "Can't be in the past.";
+    voteErrors.voteEnd = "Can't be in the past.";
   }
-  const shortWindowWarning = voteDates.voteStart
+
+  // A vote start in the past opens voting immediately, just like the checkbox. The moderator
+  // may have meant to schedule it, so that gets a warning.
+  const isVoteStartPast = !hasVotingOpened
+    && !opensNow
+    && !!voteDates.voteStart
+    && !isFuture(voteDates.voteStart);
+  const opensImmediately = opensNow || isVoteStartPast;
+  const pastVoteStartWarning = isVoteStartPast && !voteErrors.voteStart && (
+    <Alert severity="warning">
+      {`The vote start is in the past and voting will open immediately once ${
+        isEditing ? 'the changes are saved' : 'the contest is started'
+      }.`}
+    </Alert>
+  );
+  const votingOpensAt = opensImmediately ? new Date() : voteDates.voteStart;
+  const shortWindowWarning = votingOpensAt
     && voteDates.voteEnd
     && !voteErrors.voteEnd
-    && differenceInMinutes(voteDates.voteEnd, voteDates.voteStart)
+    && differenceInMinutes(voteDates.voteEnd, votingOpensAt)
       <= SHORT_WINDOW_DAYS * 24 * 60 && (
       <Alert severity="warning">{`Voting is open for ${SHORT_WINDOW_DAYS} days or less.`}</Alert>
   );
@@ -174,7 +187,7 @@ function BestOfYearForm({ contest, onClose }) {
             showRulesLink={false}
             value={prompt}
           />
-          {canOpenNow && (
+          {!hasVotingOpened && (
             <FormControlLabel
               control={(
                 <Checkbox
@@ -192,6 +205,7 @@ function BestOfYearForm({ contest, onClose }) {
             values={schedule}
           />
           <OpenVotingWarning savedSchedule={contest} schedule={voteDates} />
+          {pastVoteStartWarning}
           {shortWindowWarning}
           <FormStatusAlert status={status} />
           <Box sx={{ display: 'flex', gap: 2 }}>
@@ -224,9 +238,10 @@ function BestOfYearForm({ contest, onClose }) {
           {`This creates ${defaults.id} with the ${
             candidates.length
           } candidates. It shows on the contests page straight away${
-            opensNow ? ', and voting opens immediately' : ''
+            opensImmediately ? ', and voting opens immediately' : ''
           }. You can still edit the prompt and vote times afterwards.`}
         </Typography>
+        {pastVoteStartWarning}
         {shortWindowWarning}
       </ConfirmDialog>
     </>
