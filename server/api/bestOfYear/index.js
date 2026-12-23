@@ -73,7 +73,7 @@ const getState = async () => {
 };
 
 // Leaving the vote start out of a request opens voting immediately.
-const getVoteStart = ({ voteStart }) => (voteStart ? new Date(voteStart) : new Date());
+const getVoteStartOrNow = ({ voteStart }) => (voteStart ? new Date(voteStart) : new Date());
 
 // The form's times are to the minute, so a saved start with seconds still counts as unchanged.
 // There's no contest yet when starting one, so any vote start is a change.
@@ -121,7 +121,7 @@ const getBodyError = (
  */
 const parseBody = (body, state) => {
   const { prompt, voteEnd } = body;
-  const voteStart = getVoteStart(body);
+  const voteStart = getVoteStartOrNow(body);
   const error = getBodyError({ prompt, voteStart, voteEnd }, state);
   return error
     ? { error }
