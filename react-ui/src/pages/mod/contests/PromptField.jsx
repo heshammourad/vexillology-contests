@@ -83,7 +83,11 @@ PromptField.propTypes = {
   onChange: PropTypes.func.isRequired,
   // The contest's schedule values. Left out for contests without a submission page, where the
   // dates aren't shown.
-  schedule: PropTypes.objectOf(PropTypes.string),
+  schedule: PropTypes.shape({
+    submissionEnd: PropTypes.string,
+    voteEnd: PropTypes.string,
+    voteStart: PropTypes.string,
+  }),
   // Off for contests without submissions, where the rules don't apply.
   showRulesLink: PropTypes.bool,
   value: PropTypes.string.isRequired,
