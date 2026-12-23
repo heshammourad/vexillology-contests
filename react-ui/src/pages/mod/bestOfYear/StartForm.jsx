@@ -8,6 +8,7 @@ import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isBefore from 'date-fns/isBefore';
 import { useState } from 'react';
 
+import { toDate } from '../../../common/contestDates';
 import { postData } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
@@ -17,7 +18,6 @@ import PromptField from '../contests/PromptField';
 import ScheduleFields from '../contests/ScheduleFields';
 import {
   getScheduleErrors,
-  toDate,
   toDatetimeLocalValue,
   toIsoString,
 } from '../contests/contestFormUtils';
@@ -157,7 +157,7 @@ function StartForm() {
         </Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <PromptField
-            duplicateLinkWarnings={[]}
+            duplicateContentWarnings={[]}
             onChange={setPrompt}
             showRulesLink={false}
             value={prompt}

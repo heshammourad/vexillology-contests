@@ -12,6 +12,13 @@ import parseISO from 'date-fns/parseISO';
 import startOfMonth from 'date-fns/startOfMonth';
 import subMinutes from 'date-fns/subMinutes';
 
+import {
+  formatEasternDay,
+  formatEasternTime,
+  isEasternMidnight,
+  toDate,
+} from '../../../common/contestDates';
+
 const MONTH_FORMAT = 'yyyy-MM';
 // The value format of a datetime-local input.
 const DATETIME_LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
@@ -20,13 +27,6 @@ const DATETIME_LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm";
 const LAST_DAY_TO_DEFAULT_TO_CURRENT_MONTH = 7;
 
 export const getContestDate = (month) => `${month}-01`;
-
-// A datetime-local value or server timestamp as a Date, or null if it's empty or invalid. A
-// datetime-local value has no offset, so it's read as local time.
-export const toDate = (value) => {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date : null;
-};
 
 export const getCurrentMonth = () => format(new Date(), MONTH_FORMAT);
 
@@ -59,28 +59,6 @@ export const toDatetimeLocalValue = (timestamp) => (timestamp ? format(new Date(
 // moderator sees as what gets stored.
 export const toIsoString = (datetimeLocalValue) => (datetimeLocalValue ? parseISO(datetimeLocalValue).toISOString() : '');
 
-// Contest announcements name days in this time zone, and the default schedule's boundaries
-// are midnight here (see server/contestSchedule.js).
-const SCHEDULE_TIME_ZONE = 'America/New_York';
-const easternDay = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-});
-const easternTime = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  hour: 'numeric',
-  minute: '2-digit',
-});
-const easternHourMinute = new Intl.DateTimeFormat('en-US', {
-  timeZone: SCHEDULE_TIME_ZONE,
-  hourCycle: 'h23',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const isEasternMidnight = (date) => easternHourMinute.format(date) === '00:00';
-
 const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
 
 /**
@@ -100,12 +78,12 @@ export const getScheduleHint = (field, value) => {
   const closes = CLOSING_FIELDS.includes(field);
   if (isEasternMidnight(date)) {
     return closes
-      ? `Closes at the end of ${easternDay.format(subMinutes(date, 1))} (ET).`
-      : `Opens at the start of ${easternDay.format(date)} (ET).`;
+      ? `Closes at the end of ${formatEasternDay(subMinutes(date, 1))} (ET).`
+      : `Opens at the start of ${formatEasternDay(date)} (ET).`;
   }
-  return `${closes ? 'Closes' : 'Opens'} ${easternDay.format(
+  return `${closes ? 'Closes' : 'Opens'} ${formatEasternDay(
     date,
-  )} at ${easternTime.format(date)} ET.`;
+  )} at ${formatEasternTime(date)}.`;
 };
 
 /**
@@ -186,25 +164,54 @@ const SUBMISSION_URL_PATTERN = /(?:vexillologycontests\.com|^|["'(\s])\/submissi
 // by URL rather than link text, since a prompt could plausibly mention "rules" for other reasons.
 const RULES_URL_PATTERN = /imgur\.com\/(?:a\/)?lm0yPy7\b|\/submission\/rules\b/i;
 
+const MONTH_PATTERN = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b';
+// An abbreviated month's full stop, which would otherwise look like the end of a sentence.
+const ABBREVIATED_MONTH_PATTERN = /\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\./gi;
+const DAY_PATTERN = '\\b\\d{1,2}(?:st|nd|rd|th)?\\b';
+// '16th December', '19-27th of November' or 'December 16th', with the year if there is one.
+const DATE_PATTERN = new RegExp(
+  `(?:${DAY_PATTERN}\\s+(?:of\\s+)?${MONTH_PATTERN}|\\b${MONTH_PATTERN}\\s+${DAY_PATTERN})(?:,?\\s+(\\d{4})\\b)?`,
+  'gi',
+);
+const SCHEDULE_WORD_PATTERN = /\b(?:deadlines?|submit|submissions?|vot(?:e|es|ing)|window)\b/i;
+
+// Whether a sentence gives a submission or voting date. A date with another year is part of
+// the theme ("the vote for independence on July 2, 1776"), not the contest's schedule.
+const hasScheduleDate = (sentence, contestYear) => SCHEDULE_WORD_PATTERN.test(sentence)
+  && Array.from(sentence.matchAll(DATE_PATTERN)).some(
+    ([, year]) => !year || !contestYear || year === contestYear,
+  );
+
 /**
- * Reddit-authored prompts are often pasted in with links the submission page already shows
- * below the prompt (the rules, and links back to the submission page itself). Flags those so
- * a moderator doesn't show them twice.
+ * Reddit-authored prompts are often pasted in with things the submission page already shows
+ * below the prompt: the rules, the contest's dates, and links back to the submission page
+ * itself. Flags those so a moderator doesn't show them twice, or show dates that disagree
+ * with the schedule.
  *
  * @param {string} prompt
- * @returns {string[]} Descriptions of the duplicated links found, if any.
+ * @param {string} month - The contest's 'YYYY-MM' month.
+ * @returns {string[]} Descriptions of the duplicated content found, if any.
  */
-export const getDuplicateLinkWarnings = (prompt) => {
+export const getDuplicateContentWarnings = (prompt, month) => {
   const urls = Array.from(
     prompt.matchAll(MARKDOWN_LINK_PATTERN),
     ([, , url]) => url,
   );
+  const sentences = prompt
+    .replace(MARKDOWN_LINK_PATTERN, '$1')
+    .replace(ABBREVIATED_MONTH_PATTERN, '$1')
+    .split(/\n|[.!?]\s+/);
   const warnings = [];
   if (urls.some((url) => RULES_URL_PATTERN.test(url))) {
     warnings.push('a link to the contest rules');
   }
   if (urls.some((url) => SUBMISSION_URL_PATTERN.test(url))) {
     warnings.push('a link to the submission page');
+  }
+  if (
+    sentences.some((sentence) => hasScheduleDate(sentence, month.slice(0, 4)))
+  ) {
+    warnings.push('submission or voting dates');
   }
   return warnings;
 };
