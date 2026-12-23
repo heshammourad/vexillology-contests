@@ -6,12 +6,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PropTypes from 'prop-types';
 
-import {
-  getContestDates,
-  getContestDatesMarkdown,
-} from '../../../common/contestDates';
+import { getContestDates } from '../../../common/contestDates';
 import snackbarTypes from '../../../common/snackbarTypes';
-import useSnackbarState from '../../../common/useSnackbarState';
+import useCopyListForReddit from '../../../common/useCopyListForReddit';
 import {
   ContestDates,
   ContestRulesLink,
@@ -28,18 +25,14 @@ function PromptField({
   showRulesLink,
   value,
 }) {
-  const updateSnackbarState = useSnackbarState();
+  const copyListForReddit = useCopyListForReddit();
   const dates = schedule ? getContestDates(schedule) : [];
 
   // For the Reddit announcement, so its dates match the site's.
-  const copyDates = async () => {
-    try {
-      await navigator.clipboard.writeText(getContestDatesMarkdown(dates));
-      updateSnackbarState(snackbarTypes.COPY_CONTEST_DATES_SUCCESS);
-    } catch {
-      updateSnackbarState(snackbarTypes.COPY_CONTEST_DATES_ERROR);
-    }
-  };
+  const copyDates = () => copyListForReddit(dates, {
+    success: snackbarTypes.COPY_CONTEST_DATES_SUCCESS,
+    error: snackbarTypes.COPY_CONTEST_DATES_ERROR,
+  });
 
   return (
     <Box>

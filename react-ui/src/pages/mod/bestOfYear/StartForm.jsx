@@ -8,7 +8,7 @@ import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isBefore from 'date-fns/isBefore';
 import { useState } from 'react';
 
-import { toDate } from '../../../common/contestDates';
+import { toDateOrNull } from '../../../common/contestDates';
 import { postData } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
@@ -74,7 +74,10 @@ function StartForm() {
 
   const { isMutating, trigger } = useSwrMutation(PATH, postData);
 
-  const voteDates = { voteStart: toDate(voteStart), voteEnd: toDate(voteEnd) };
+  const voteDates = {
+    voteStart: toDateOrNull(voteStart),
+    voteEnd: toDateOrNull(voteEnd),
+  };
   const voteErrors = getVoteScheduleErrors(voteDates, data);
   const shortWindowWarning = voteDates.voteStart
     && voteDates.voteEnd

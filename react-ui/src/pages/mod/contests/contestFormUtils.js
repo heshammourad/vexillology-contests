@@ -16,7 +16,7 @@ import {
   formatEasternDay,
   formatEasternTime,
   isEasternMidnight,
-  toDate,
+  toDateOrNull,
 } from '../../../common/contestDates';
 
 const MONTH_FORMAT = 'yyyy-MM';
@@ -71,7 +71,7 @@ const CLOSING_FIELDS = ['submissionEnd', 'voteEnd'];
  * @returns {string|null}
  */
 export const getScheduleHint = (field, value) => {
-  const date = toDate(value);
+  const date = toDateOrNull(value);
   if (!date) {
     return null;
   }
@@ -100,14 +100,16 @@ export const getScheduleHint = (field, value) => {
  * @returns {Object} A map of field name to error message.
  */
 export const getScheduleErrors = (schedule, monthSchedule) => {
-  const submissionStart = toDate(schedule.submissionStart);
-  const submissionEnd = toDate(schedule.submissionEnd);
-  const voteStart = toDate(schedule.voteStart);
-  const voteEnd = toDate(schedule.voteEnd);
-  const monthStart = toDate(monthSchedule.monthStart);
-  const monthEnd = toDate(monthSchedule.monthEnd);
-  const previousVoteEnd = toDate(monthSchedule.previousContestVoteEnd);
-  const nextSubmissionStart = toDate(monthSchedule.nextContestSubmissionStart);
+  const submissionStart = toDateOrNull(schedule.submissionStart);
+  const submissionEnd = toDateOrNull(schedule.submissionEnd);
+  const voteStart = toDateOrNull(schedule.voteStart);
+  const voteEnd = toDateOrNull(schedule.voteEnd);
+  const monthStart = toDateOrNull(monthSchedule.monthStart);
+  const monthEnd = toDateOrNull(monthSchedule.monthEnd);
+  const previousVoteEnd = toDateOrNull(monthSchedule.previousContestVoteEnd);
+  const nextSubmissionStart = toDateOrNull(
+    monthSchedule.nextContestSubmissionStart,
+  );
   const isInMonth = (value) => !monthStart
     || !monthEnd
     || (!isBefore(value, monthStart) && isBefore(value, monthEnd));

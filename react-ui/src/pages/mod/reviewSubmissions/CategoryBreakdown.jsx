@@ -6,7 +6,7 @@ import FileCopyIcon from '@material-ui/icons/FileCopy';
 import PropTypes from 'prop-types';
 
 import snackbarTypes from '../../../common/snackbarTypes';
-import useSnackbarState from '../../../common/useSnackbarState';
+import useCopyListForReddit from '../../../common/useCopyListForReddit';
 
 const useStyles = makeStyles((theme) => ({
   list: {
@@ -29,7 +29,7 @@ const useStyles = makeStyles((theme) => ({
  */
 function CategoryBreakdown({ approvedCategoryCounts, categories }) {
   const classes = useStyles();
-  const updateSnackbarState = useSnackbarState();
+  const copyListForReddit = useCopyListForReddit();
   const breakdown = categories
     .map((category) => ({
       category,
@@ -37,18 +37,14 @@ function CategoryBreakdown({ approvedCategoryCounts, categories }) {
     }))
     .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category));
 
-  // Copies the breakdown as a Markdown list, for posting participant updates to Reddit
-  const copyToClipboard = async () => {
-    const markdown = breakdown
-      .map(({ category, count }) => `- **${category}**: ${count}`)
-      .join('\n');
-    try {
-      await navigator.clipboard.writeText(markdown);
-      updateSnackbarState(snackbarTypes.COPY_CATEGORY_BREAKDOWN_SUCCESS);
-    } catch {
-      updateSnackbarState(snackbarTypes.COPY_CATEGORY_BREAKDOWN_ERROR);
-    }
-  };
+  // For posting participant updates to Reddit
+  const copyBreakdown = () => copyListForReddit(
+    breakdown.map(({ category, count }) => ({ label: category, text: count })),
+    {
+      success: snackbarTypes.COPY_CATEGORY_BREAKDOWN_SUCCESS,
+      error: snackbarTypes.COPY_CATEGORY_BREAKDOWN_ERROR,
+    },
+  );
 
   return (
     <div className={classes.root}>
@@ -59,7 +55,7 @@ function CategoryBreakdown({ approvedCategoryCounts, categories }) {
         <Button
           className={classes.copyButton}
           color="primary"
-          onClick={copyToClipboard}
+          onClick={copyBreakdown}
           size="small"
           startIcon={<FileCopyIcon />}
         >

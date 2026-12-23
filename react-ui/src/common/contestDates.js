@@ -27,7 +27,7 @@ const easternHourMinute = new Intl.DateTimeFormat('en-US', {
 
 // A datetime-local value or server timestamp as a Date, or null if it's empty or invalid. A
 // datetime-local value has no offset, so it's read as local time.
-export const toDate = (value) => {
+export const toDateOrNull = (value) => {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 };
@@ -58,9 +58,9 @@ const formatOpening = (date) => (isEasternMidnight(date)
  * @returns {{ label: string, text: string }[]}
  */
 export const getContestDates = (schedule) => {
-  const submissionEnd = toDate(schedule.submissionEnd);
-  const voteStart = toDate(schedule.voteStart);
-  const voteEnd = toDate(schedule.voteEnd);
+  const submissionEnd = toDateOrNull(schedule.submissionEnd);
+  const voteStart = toDateOrNull(schedule.voteStart);
+  const voteEnd = toDateOrNull(schedule.voteEnd);
 
   const dates = [];
   if (submissionEnd) {
@@ -77,9 +77,3 @@ export const getContestDates = (schedule) => {
   }
   return dates;
 };
-
-/**
- * @param {{ label: string, text: string }[]} dates - From getContestDates.
- * @returns {string} The dates as a Markdown list, for a Reddit announcement.
- */
-export const getContestDatesMarkdown = (dates) => dates.map(({ label, text }) => `- **${label}**: ${text}`).join('\n');
