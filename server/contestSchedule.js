@@ -1,7 +1,7 @@
 /**
  * Default contest scheduling rules, derived from the actual dates used by
  * past contests. Regular months open submissions on the 1st, start voting on
- * the 19th and end it on the 27th; December ends earlier (17th, 22nd) to
+ * the 19th and end it on the 27th; December runs earlier (17th, 23rd) to
  * leave room for the Best of Year contest. Every boundary is midnight ET.
  *
  * Contest dates are 'YYYY-MM-01' strings, always the 1st of the contest's month.
@@ -30,19 +30,18 @@ const {
 const { zonedTimeToUtc } = require('date-fns-tz');
 
 const TIME_ZONE = 'America/New_York';
-// Best of Year has always opened and closed at 9 PM Pacific.
+// Best of Year has always closed at 9 PM Pacific.
 const BEST_OF_YEAR_TIME_ZONE = 'America/Los_Angeles';
-// Days of December, as in create_best_of_year_contest. The vote days are defaults a moderator
-// can change, and the contest date isn't.
+// Days of December, as in create_best_of_year_contest. The vote end day is a default a
+// moderator can change, and the contest date isn't.
 const BEST_OF_YEAR_CONTEST_DATE = 23;
-const BEST_OF_YEAR_DEFAULT_START_DAY = 23;
 const BEST_OF_YEAR_VOTE_END_DAY = 27;
-const BEST_OF_YEAR_VOTE_TIME = '21:00:00';
+const BEST_OF_YEAR_VOTE_END_TIME = '21:00:00';
 
 const VOTE_START_DAY = 19;
 const VOTE_END_DAY = 27;
 const DECEMBER_VOTE_START_DAY = 17;
-const DECEMBER_VOTE_END_DAY = 22;
+const DECEMBER_VOTE_END_DAY = 23;
 
 // Midnight ET at the start of the given calendar day. Only the day's local calendar fields
 // are read, so the result doesn't depend on the server's own timezone.
@@ -70,29 +69,25 @@ exports.getContestId = (date) => format(parseISO(date), 'MMMyy').toLowerCase();
 
 /**
  * The Best of Year contest for a year, as create_best_of_year_contest makes it: id, name and
- * date are fixed, and the prompt and vote window are defaults a moderator can change. Voting
- * runs from Dec 23 to Dec 27, both at 9 PM Pacific, and there's no submission window.
+ * date are fixed, and the prompt and vote end are defaults a moderator can change. Voting
+ * ends on Dec 27 at 9 PM Pacific, and there's no submission window. There's no default vote
+ * start, because voting opens immediately unless a moderator schedules it.
  *
  * @param {number} year
- * @returns {{ id: string, name: string, date: string, prompt: string, voteStart: Date,
- *   voteEnd: Date }}
+ * @returns {{ id: string, name: string, date: string, prompt: string, voteEnd: Date }}
  */
-exports.getBestOfYearDefaults = (year) => {
-  const atVoteTime = (day) => zonedTimeToUtc(
-    `${year}-12-${day}T${BEST_OF_YEAR_VOTE_TIME}`,
+exports.getBestOfYearDefaults = (year) => ({
+  id: `best${String(year).slice(-2)}`,
+  name: `Best of ${year}`,
+  date: `${year}-12-${BEST_OF_YEAR_CONTEST_DATE}`,
+  // Matches create_best_of_year_contest's prompt, and describes the best_of_year view's
+  // selection: update it if the view changes.
+  prompt: `Vote for the best flag of ${year}. The entries are every contest's top three finishers this year, plus the best entry from each of the year's top 30 contestants.`,
+  voteEnd: zonedTimeToUtc(
+    `${year}-12-${BEST_OF_YEAR_VOTE_END_DAY}T${BEST_OF_YEAR_VOTE_END_TIME}`,
     BEST_OF_YEAR_TIME_ZONE,
-  );
-  return {
-    id: `best${String(year).slice(-2)}`,
-    name: `Best of ${year}`,
-    date: `${year}-12-${BEST_OF_YEAR_CONTEST_DATE}`,
-    // Matches create_best_of_year_contest's prompt, and describes the best_of_year view's
-    // selection: update it if the view changes.
-    prompt: `Vote for the best flag of ${year}. The entries are every contest's top three finishers this year, plus the best entry from each of the year's top 30 contestants.`,
-    voteStart: atVoteTime(BEST_OF_YEAR_DEFAULT_START_DAY),
-    voteEnd: atVoteTime(BEST_OF_YEAR_VOTE_END_DAY),
-  };
-};
+  ),
+});
 
 exports.getDefaultContestDates = (date) => {
   const firstOfMonth = parseISO(date);
@@ -201,10 +196,12 @@ exports.getMonthRangeError = ({
  * @param {{ name: string, submissionStart: Date }|null} nextContest
  * @returns {string|null} An error message, or null if there's no next contest or no overlap.
  */
-exports.getNextContestOverlapError = (voteEnd, nextContest) => (nextContest
-  && isAfter(new Date(voteEnd), nextContest.submissionStart)
-  ? `Vote end can't be after "${nextContest.name}"'s submissions open.`
-  : null);
+exports.getNextContestOverlapError = (voteEnd, nextContest) => {
+  if (nextContest && isAfter(new Date(voteEnd), nextContest.submissionStart)) {
+    return `Vote end can't be after "${nextContest.name}"'s submissions open.`;
+  }
+  return null;
+};
 
 /**
  * Checks that a contest's month isn't already in the past. Compared in the server's

@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
@@ -9,12 +10,12 @@ import { getScheduleHint } from '../contests/contestFormUtils';
 
 /**
  * The read-only view of this year's Best of Year contest once it's been started: a link to
- * it, its vote times, entry count and prompt. Its vote times are always set, since the
- * server won't start it without them.
+ * it, its vote times, entry count and prompt, with a button to edit it until its results are
+ * certified. Its vote times are always set, since the server won't start it without them.
  */
-function StartedContest({ contest }) {
+function StartedContest({ contest, isRefreshing, onEdit }) {
   const {
-    entryCount, id, name, prompt, voteEnd, voteStart,
+    entryCount, id, name, prompt, resultsCertified, voteEnd, voteStart,
   } = contest;
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
@@ -30,6 +31,17 @@ function StartedContest({ contest }) {
       <Typography>{getScheduleHint('voteEnd', voteEnd)}</Typography>
       <Typography sx={{ mb: 2 }}>{`Entries: ${entryCount}`}</Typography>
       {prompt && <FormattedContent content={prompt} isMarkdown />}
+      {!resultsCertified && (
+        <Button
+          variant="contained"
+          color="secondary"
+          onClick={onEdit}
+          disabled={isRefreshing}
+          sx={{ mt: 2 }}
+        >
+          Edit
+        </Button>
+      )}
     </Paper>
   );
 }
@@ -40,9 +52,13 @@ StartedContest.propTypes = {
     id: PropTypes.string.isRequired,
     name: PropTypes.string,
     prompt: PropTypes.string,
+    resultsCertified: PropTypes.bool,
     voteEnd: PropTypes.string,
     voteStart: PropTypes.string,
   }).isRequired,
+  // Keeps an edit from starting with values from before an earlier save.
+  isRefreshing: PropTypes.bool.isRequired,
+  onEdit: PropTypes.func.isRequired,
 };
 
 export default StartedContest;

@@ -2,10 +2,14 @@ import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isBefore from 'date-fns/isBefore';
+import isFuture from 'date-fns/isFuture';
+import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
@@ -13,7 +17,8 @@ import {
   toDatetimeLocalValue,
   toIsoString,
 } from '../../../common/dateUtils';
-import { postData } from '../../../data/api';
+import { SpinnerButton } from '../../../components';
+import { postData, putDataWithResponse } from '../../../data/api';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
 import ConfirmDialog from '../contests/ConfirmDialog';
@@ -27,32 +32,13 @@ const PATH = '/mod/bestOfYear';
 // A voting window this short or shorter gets a warning, but can still be started.
 const SHORT_WINDOW_DAYS = 3;
 
-// Best of Year has no submission window.
-const VOTE_FIELDS = ['voteStart', 'voteEnd'];
-
-/**
- * Checks the vote window the way the server does, so the moderator sees problems before
- * starting: Manage Contests' checks against the neighbouring contests, and that voting
- * doesn't start in the past.
- *
- * @param {{ voteStart: Date|null, voteEnd: Date|null }} voteDates
- * @param {Object} data - The /mod/bestOfYear response, with the neighbouring contests.
- * @returns {Object} A map of field name to error message.
- */
-const getVoteScheduleErrors = (voteDates, data) => {
-  const errors = getScheduleErrors(voteDates, data);
-  if (voteDates.voteStart && isBefore(voteDates.voteStart, new Date())) {
-    errors.voteStart = "Can't be in the past.";
-  }
-  return errors;
-};
-
 /**
  * The form that starts this year's Best of Year contest, prefilled from the server's
- * defaults. Starting needs a regular contest for every month this year, all certified, since
- * a missing or uncertified contest's finishers aren't candidates yet.
+ * defaults, or edits it once it's been started. Starting needs a regular contest for every
+ * month this year, all certified, since a missing or uncertified contest's finishers aren't
+ * candidates yet. A new contest's voting opens immediately unless the moderator schedules it.
  */
-function StartForm() {
+function BestOfYearForm({ contest, onClose }) {
   const { data } = useSwrModBestOfYear();
   const {
     candidates = [],
@@ -61,24 +47,45 @@ function StartForm() {
     uncertifiedContests = [],
     year,
   } = data;
+  const isEditing = !!contest;
   const isYearReady = !monthsWithoutContest.length && !uncertifiedContests.length;
+  const canStart = isYearReady && candidates.length > 0;
 
-  const [prompt, setPrompt] = useState(defaults.prompt);
+  const savedVoteStart = toDatetimeLocalValue(contest?.voteStart);
+  const canOpenNow = !isEditing || isFuture(new Date(contest.voteStart));
+
+  const [prompt, setPrompt] = useState(
+    (isEditing ? contest.prompt : defaults.prompt) || '',
+  );
+  const [opensNow, setOpensNow] = useState(!isEditing);
   const [schedule, setSchedule] = useState({
-    voteStart: toDatetimeLocalValue(defaults.voteStart),
-    voteEnd: toDatetimeLocalValue(defaults.voteEnd),
+    voteStart: savedVoteStart,
+    voteEnd: toDatetimeLocalValue((contest || defaults).voteEnd),
   });
   const { voteStart, voteEnd } = schedule;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [status, setStatus] = useState(null);
 
-  const { isMutating, trigger } = useSwrMutation(PATH, postData);
+  const { isMutating, trigger } = useSwrMutation(
+    PATH,
+    isEditing ? putDataWithResponse : postData,
+  );
 
   const voteDates = {
-    voteStart: toDateOrNull(voteStart),
+    voteStart: opensNow ? new Date() : toDateOrNull(voteStart),
     voteEnd: toDateOrNull(voteEnd),
   };
-  const voteErrors = getVoteScheduleErrors(voteDates, data);
+  // The server's checks, so the moderator sees problems before saving. A vote start that's
+  // already been saved can be in the past, but a new one can't.
+  const voteErrors = getScheduleErrors(voteDates, data);
+  if (
+    !opensNow
+    && voteStart !== savedVoteStart
+    && voteDates.voteStart
+    && isBefore(voteDates.voteStart, new Date())
+  ) {
+    voteErrors.voteStart = "Can't be in the past.";
+  }
   const shortWindowWarning = voteDates.voteStart
     && voteDates.voteEnd
     && !voteErrors.voteEnd
@@ -87,14 +94,8 @@ function StartForm() {
       <Alert severity="warning">{`Voting is open for ${SHORT_WINDOW_DAYS} days or less.`}</Alert>
   );
 
-  const getStartError = () => {
-    if (!isYearReady) {
-      return 'Every month this year needs a certified contest first.';
-    }
-    if (!candidates.length) {
-      return 'There are no candidates yet.';
-    }
-    if (!prompt.trim() || !voteStart || !voteEnd) {
+  const getSubmitError = () => {
+    if (!prompt.trim() || !voteDates.voteStart || !voteDates.voteEnd) {
       return 'Please fill out all required fields.';
     }
     if (Object.keys(voteErrors).length) {
@@ -103,37 +104,43 @@ function StartForm() {
     return null;
   };
 
-  const handleStart = () => {
-    const startError = getStartError();
-    if (startError) {
-      setStatus({ severity: 'error', text: startError });
-      return;
-    }
-    setStatus(null);
-    setConfirmOpen(true);
-  };
-
-  const startContest = async () => {
+  const saveContest = async () => {
     try {
       await trigger({
         prompt: prompt.trim(),
-        voteStart: toIsoString(voteStart),
+        // Without a vote start, the server opens voting immediately.
+        ...(!opensNow && { voteStart: toIsoString(voteStart) }),
         voteEnd: toIsoString(voteEnd),
       });
       setConfirmOpen(false);
+      onClose();
     } catch (err) {
       setConfirmOpen(false);
       setStatus({
         severity: 'error',
         text:
-          err?.response?.data || err?.message || 'Failed to start the contest.',
+          err?.response?.data || err?.message || 'Failed to save the contest.',
       });
+    }
+  };
+
+  const handleSubmit = () => {
+    const submitError = getSubmitError();
+    if (submitError) {
+      setStatus({ severity: 'error', text: submitError });
+      return;
+    }
+    setStatus(null);
+    if (isEditing) {
+      saveContest();
+    } else {
+      setConfirmOpen(true);
     }
   };
 
   return (
     <>
-      {!isYearReady && (
+      {!isEditing && !isYearReady && (
         <Alert severity="warning" sx={{ mb: 3 }}>
           <AlertTitle>
             {`Every month of ${year} needs a certified contest before starting`}
@@ -152,7 +159,7 @@ function StartForm() {
       )}
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
         <Typography component="h2" variant="h6" gutterBottom>
-          {`Start ${defaults.name}`}
+          {`${isEditing ? 'Edit' : 'Start'} ${defaults.name}`}
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 2 }}>
           The Best of Year contest is comprised of the top 3 flags of each month
@@ -165,22 +172,40 @@ function StartForm() {
             showRulesLink={false}
             value={prompt}
           />
+          {canOpenNow && (
+            <FormControlLabel
+              control={(
+                <Checkbox
+                  checked={opensNow}
+                  onChange={(e) => setOpensNow(e.target.checked)}
+                />
+              )}
+              label="Open voting immediately"
+            />
+          )}
           <ScheduleFields
             errors={voteErrors}
-            fields={VOTE_FIELDS}
+            fields={opensNow ? ['voteEnd'] : ['voteStart', 'voteEnd']}
             onChange={(field, value) => setSchedule((current) => ({ ...current, [field]: value }))}
             values={schedule}
           />
           {shortWindowWarning}
           <FormStatusAlert status={status} />
-          <Box>
-            <Button
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <SpinnerButton
+              color="primary"
+              disabled={!isEditing && !canStart}
+              onClick={handleSubmit}
+              submitting={isMutating}
               variant="contained"
-              onClick={handleStart}
-              disabled={isMutating || !isYearReady || !candidates.length}
             >
-              Start contest
-            </Button>
+              {isEditing ? 'Save Changes' : 'Start contest'}
+            </SpinnerButton>
+            {isEditing && (
+              <Button onClick={onClose} disabled={isMutating}>
+                Cancel
+              </Button>
+            )}
           </Box>
         </Box>
       </Paper>
@@ -188,12 +213,16 @@ function StartForm() {
         busy={isMutating}
         confirmLabel="Start"
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={startContest}
+        onConfirm={saveContest}
         open={confirmOpen}
         title={`Start ${defaults.name}?`}
       >
         <Typography gutterBottom>
-          {`This creates ${defaults.id} with the ${candidates.length} candidates. It shows on the contests page straight away, and can't be changed here afterwards.`}
+          {`This creates ${defaults.id} with the ${
+            candidates.length
+          } candidates. It shows on the contests page straight away${
+            opensNow ? ', and voting opens immediately' : ''
+          }. You can still edit the prompt and vote times afterwards.`}
         </Typography>
         {shortWindowWarning}
       </ConfirmDialog>
@@ -201,4 +230,19 @@ function StartForm() {
   );
 }
 
-export default StartForm;
+BestOfYearForm.propTypes = {
+  // The contest to edit. Left out to start a new one.
+  contest: PropTypes.shape({
+    prompt: PropTypes.string,
+    voteEnd: PropTypes.string,
+    voteStart: PropTypes.string,
+  }),
+  // Called once the contest is saved, or the edit is canceled.
+  onClose: PropTypes.func.isRequired,
+};
+
+BestOfYearForm.defaultProps = {
+  contest: null,
+};
+
+export default BestOfYearForm;

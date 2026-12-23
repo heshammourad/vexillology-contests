@@ -119,6 +119,7 @@ exports.getContestWithEntryCount = async (id) => db.select(
      c.prompt,
      c.vote_start,
      c.vote_end,
+     c.results_certified,
      (SELECT COUNT(*)::int FROM contest_entries ce WHERE ce.contest_id = c.id) AS entry_count
    FROM contests c
    WHERE c.id = $1`,
@@ -156,3 +157,22 @@ exports.createBestOfYearContest = async ({
   }
   return rowCount;
 });
+
+/**
+ * Saves a moderator's edit to the Best of Year contest, unless its results are certified.
+ *
+ * @param {Object} contest
+ * @returns {Promise<boolean>} Whether the contest was updated.
+ */
+exports.updateBestOfYearContest = async ({
+  id, prompt, voteStart, voteEnd,
+}) => {
+  const updated = await db.any(
+    `UPDATE contests
+     SET prompt = $2, vote_start = $3, vote_end = $4
+     WHERE id = $1 AND year_end = true AND results_certified = false
+     RETURNING id`,
+    [id, prompt, voteStart, voteEnd],
+  );
+  return updated.length > 0;
+};
