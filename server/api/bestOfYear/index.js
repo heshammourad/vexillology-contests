@@ -21,6 +21,7 @@ const {
   getContestWithEntryCount,
   getCurrentYear,
   getMonthsWithoutContest,
+  getNonCandidateEntries,
   getUncertifiedContestsForYear,
   updateBestOfYearContest,
 } = require('./db');
@@ -158,8 +159,11 @@ exports.get = async (req, res) => {
       previousContest,
       nextContest,
     } = await getState();
-    const candidates = await getCandidates(defaults.id);
-    if (!candidates) {
+    const [candidates, nonCandidateEntries] = await Promise.all([
+      getCandidates(defaults.id),
+      getNonCandidateEntries(defaults.id),
+    ]);
+    if (!candidates || !nonCandidateEntries) {
       throw new Error('Failed to load candidates');
     }
     res.send({
@@ -170,6 +174,7 @@ exports.get = async (req, res) => {
         ...candidate,
         imagePath: generateImagePath(candidate.entryId),
       })),
+      nonCandidateEntries,
       monthsWithoutContest,
       uncertifiedContests,
       previousContestName: previousContest?.name || null,

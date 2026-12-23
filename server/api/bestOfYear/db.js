@@ -67,6 +67,23 @@ exports.getCandidates = async (contestId) => db.select(
 );
 
 /**
+ * Retrieves the given contest's entries that aren't Best of Year candidates (any more), which
+ * happens if results change after the contest was seeded.
+ *
+ * @param {string} contestId
+ * @returns {Promise<Array<{ entryName: string, user: string }>>}
+ */
+exports.getNonCandidateEntries = async (contestId) => db.select(
+  `SELECT e.name AS entry_name, e."user"
+   FROM contest_entries ce
+   JOIN entries e ON e.id = ce.entry_id
+   WHERE ce.contest_id = $1
+     AND NOT EXISTS (SELECT 1 FROM best_of_year b WHERE b.entry_id = ce.entry_id)
+   ORDER BY e.name`,
+  [contestId],
+);
+
+/**
  * Retrieves the months of the given year that have no regular contest, counting only contests
  * visible at this environment's contest level. Best of Year needs one for every month.
  *

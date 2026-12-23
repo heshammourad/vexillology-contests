@@ -9,6 +9,7 @@ import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 
 import BestOfYearForm from './BestOfYearForm';
 import CandidatesTable from './CandidatesTable';
+import EntryMismatchAlert from './EntryMismatchAlert';
 import StartedContest from './StartedContest';
 
 /**
@@ -21,7 +22,11 @@ function BestOfYear() {
   } = useSwrModBestOfYear();
   const [isEditing, setIsEditing] = useState(false);
   const {
-    candidates = [], contest, defaults, year,
+    candidates = [],
+    contest,
+    defaults,
+    nonCandidateEntries = [],
+    year,
   } = data;
 
   const renderBody = () => {
@@ -48,7 +53,13 @@ function BestOfYear() {
         <Typography component="h2" variant="h6" gutterBottom>
           {`Candidates (${candidates.length})`}
         </Typography>
-        <CandidatesTable candidates={candidates} showInContest={!!contest} />
+        {contest && (
+          <EntryMismatchAlert
+            candidates={candidates}
+            nonCandidateEntries={nonCandidateEntries}
+          />
+        )}
+        <CandidatesTable candidates={candidates} />
       </>
     );
   };
