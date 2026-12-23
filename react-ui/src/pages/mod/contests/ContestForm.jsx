@@ -110,6 +110,10 @@ function ContestForm() {
   const savedSubmissionStart = contest.submissionStart;
   const submissionsOpened = !!savedSubmissionStart && !isFuture(new Date(savedSubmissionStart));
   const scheduleErrors = getScheduleErrors(values, monthSchedule);
+  const canResetSchedule = !!monthSchedule.submissionStart
+    && Object.keys(SCHEDULE_FIELDS).some(
+      (field) => values[field] !== toDatetimeLocalValue(monthSchedule[field]),
+    );
   // Only a move to another month has to be current or upcoming, so a contest awaiting
   // certification after its month ends can still be fixed.
   const monthChanged = values.month !== contest.date?.slice(0, 7);
@@ -254,7 +258,22 @@ function ContestForm() {
             <CategoriesField categories={categories} onChange={setCategories} />
 
             <Box>
-              <Typography variant="h6">Schedule</Typography>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Typography variant="h6">Schedule</Typography>
+                <Button
+                  size="small"
+                  onClick={() => setApplyDefaultSchedule(true)}
+                  disabled={!canResetSchedule}
+                >
+                  Reset to Default
+                </Button>
+              </Box>
               <Typography variant="caption" color="text.secondary">
                 A new month fills in the standard schedule (midnight
                 America/New_York). Times are shown in your local time zone.
