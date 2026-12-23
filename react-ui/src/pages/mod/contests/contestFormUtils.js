@@ -151,6 +151,42 @@ export const getScheduleErrors = (schedule, monthSchedule) => {
   return errors;
 };
 
+/**
+ * Describes what saving an edited schedule would do to voting that's open now: close it, or
+ * pause it until a later start.
+ *
+ * @param {Object} savedSchedule - The contest's saved voteStart and voteEnd, if it has any.
+ * @param {Object} schedule - The edited voteStart and voteEnd, as datetime-local values or Dates.
+ * @returns {string|null} A warning, or null if voting isn't open or stays open.
+ */
+export const getOpenVotingWarning = (savedSchedule, schedule) => {
+  const now = new Date();
+  const savedVoteStart = toDateOrNull(savedSchedule?.voteStart);
+  const savedVoteEnd = toDateOrNull(savedSchedule?.voteEnd);
+  const isVotingOpen = savedVoteStart
+    && savedVoteEnd
+    && !isAfter(savedVoteStart, now)
+    && isAfter(savedVoteEnd, now);
+  const voteStart = toDateOrNull(schedule.voteStart);
+  const voteEnd = toDateOrNull(schedule.voteEnd);
+  // An end that isn't after the start can't be saved, and getScheduleErrors flags it.
+  if (
+    !isVotingOpen
+    || !voteStart
+    || !voteEnd
+    || !isBefore(voteStart, voteEnd)
+  ) {
+    return null;
+  }
+  if (isAfter(voteStart, now)) {
+    return 'Voting is open now. Saving this vote start pauses voting and hides the entries until then.';
+  }
+  if (!isAfter(voteEnd, now)) {
+    return 'Voting is open now. Saving this vote end closes it immediately.';
+  }
+  return null;
+};
+
 const MARKDOWN_LINK_PATTERN = /\[([^\]]*)\]\(([^)]+)\)/g;
 // The submission page itself, but not its rules page (that's RULES_URL_PATTERN's job).
 const SUBMISSION_URL_PATTERN = /(?:vexillologycontests\.com|^|["'(\s])\/submission\b(?!\/rules)/i;

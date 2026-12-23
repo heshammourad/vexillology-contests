@@ -20,6 +20,7 @@ import useSwrMutation from '../../../data/useSwrMutation';
 import CategoriesField from './CategoriesField';
 import ConfirmDialog from './ConfirmDialog';
 import FormStatusAlert from './FormStatusAlert';
+import OpenVotingWarning from './OpenVotingWarning';
 import PromptField from './PromptField';
 import ScheduleFields, { SCHEDULE_FIELDS } from './ScheduleFields';
 import {
@@ -288,6 +289,7 @@ function ContestForm() {
               errors={scheduleErrors}
               onChange={setValue}
             />
+            <OpenVotingWarning savedSchedule={contest} schedule={values} />
 
             <Box
               sx={{

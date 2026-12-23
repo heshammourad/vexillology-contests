@@ -22,6 +22,7 @@ import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 import useSwrMutation from '../../../data/useSwrMutation';
 import ConfirmDialog from '../contests/ConfirmDialog';
 import FormStatusAlert from '../contests/FormStatusAlert';
+import OpenVotingWarning from '../contests/OpenVotingWarning';
 import PromptField from '../contests/PromptField';
 import ScheduleFields from '../contests/ScheduleFields';
 import { getScheduleErrors } from '../contests/contestFormUtils';
@@ -203,6 +204,7 @@ function BestOfYearForm({ contest, onClose }) {
             onChange={(field, value) => setSchedule((current) => ({ ...current, [field]: value }))}
             values={schedule}
           />
+          <OpenVotingWarning savedSchedule={contest} schedule={voteDates} />
           {pastVoteStartWarning}
           {shortWindowWarning}
           <FormStatusAlert status={status} />
