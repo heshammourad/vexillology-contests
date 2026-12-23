@@ -79,9 +79,7 @@ export const getContestDates = (schedule) => {
 };
 
 /**
- * @param {Object} schedule - See getContestDates.
+ * @param {{ label: string, text: string }[]} dates - From getContestDates.
  * @returns {string} The dates as a Markdown list, for a Reddit announcement.
  */
-export const getContestDatesMarkdown = (schedule) => getContestDates(schedule)
-  .map(({ label, text }) => `- **${label}**: ${text}`)
-  .join('\n');
+export const getContestDatesMarkdown = (dates) => dates.map(({ label, text }) => `- **${label}**: ${text}`).join('\n');

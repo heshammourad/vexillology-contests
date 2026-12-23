@@ -2,14 +2,11 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import PropTypes from 'prop-types';
 
-import { getContestDates } from '../common/contestDates';
-
 /**
  * The submission deadline and voting window shown under a contest prompt, generated from the
  * contest's schedule so they can't disagree with it.
  */
-function ContestDates({ submissionEnd, voteEnd, voteStart }) {
-  const dates = getContestDates({ submissionEnd, voteEnd, voteStart });
+function ContestDates({ dates }) {
   if (!dates.length) {
     return null;
   }
@@ -26,15 +23,13 @@ function ContestDates({ submissionEnd, voteEnd, voteStart }) {
 }
 
 ContestDates.propTypes = {
-  submissionEnd: PropTypes.string,
-  voteEnd: PropTypes.string,
-  voteStart: PropTypes.string,
-};
-
-ContestDates.defaultProps = {
-  submissionEnd: null,
-  voteEnd: null,
-  voteStart: null,
+  // From getContestDates.
+  dates: PropTypes.arrayOf(
+    PropTypes.shape({
+      label: PropTypes.string.isRequired,
+      text: PropTypes.string.isRequired,
+    }),
+  ).isRequired,
 };
 
 export default ContestDates;

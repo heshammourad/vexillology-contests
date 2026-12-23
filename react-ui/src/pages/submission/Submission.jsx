@@ -108,12 +108,8 @@ function Submission() {
 
                 <TabPanel currentTab={selectedTab} index={0}>
                   <SubmissionPrompt
-                    {...{
-                      prompt,
-                      submissionEnd,
-                      voteEnd,
-                      voteStart,
-                    }}
+                    prompt={prompt}
+                    schedule={{ submissionEnd, voteEnd, voteStart }}
                   />
                 </TabPanel>
                 <TabPanel currentTab={selectedTab} index={1}>

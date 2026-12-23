@@ -6,7 +6,10 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PropTypes from 'prop-types';
 
-import { getContestDatesMarkdown } from '../../../common/contestDates';
+import {
+  getContestDates,
+  getContestDatesMarkdown,
+} from '../../../common/contestDates';
 import snackbarTypes from '../../../common/snackbarTypes';
 import useSnackbarState from '../../../common/useSnackbarState';
 import {
@@ -26,12 +29,12 @@ function PromptField({
   value,
 }) {
   const updateSnackbarState = useSnackbarState();
-  const datesMarkdown = schedule ? getContestDatesMarkdown(schedule) : '';
+  const dates = schedule ? getContestDates(schedule) : [];
 
   // For the Reddit announcement, so its dates match the site's.
   const copyDates = async () => {
     try {
-      await navigator.clipboard.writeText(datesMarkdown);
+      await navigator.clipboard.writeText(getContestDatesMarkdown(dates));
       updateSnackbarState(snackbarTypes.COPY_CONTEST_DATES_SUCCESS);
     } catch {
       updateSnackbarState(snackbarTypes.COPY_CONTEST_DATES_ERROR);
@@ -67,16 +70,10 @@ function PromptField({
           </Typography>
           <Paper variant="outlined" sx={{ p: 2 }}>
             <FormattedContent content={value} isMarkdown />
-            {schedule && (
-              <ContestDates
-                submissionEnd={schedule.submissionEnd}
-                voteEnd={schedule.voteEnd}
-                voteStart={schedule.voteStart}
-              />
-            )}
+            <ContestDates dates={dates} />
             {showRulesLink && <ContestRulesLink />}
           </Paper>
-          {datesMarkdown && (
+          {dates.length > 0 && (
             <Button size="small" onClick={copyDates} sx={{ mt: 1 }}>
               Copy dates for Reddit
             </Button>

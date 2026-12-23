@@ -175,11 +175,15 @@ const DATE_PATTERN = new RegExp(
 );
 const SCHEDULE_WORD_PATTERN = /\b(?:deadlines?|submit|submissions?|vot(?:e|es|ing)|window)\b/i;
 
+// A lowercase 'may' is almost always the verb ("the first 20 may submit"), not the month.
+const LOWERCASE_MAY_PATTERN = /\bmay\b/;
+
 // Whether a sentence gives a submission or voting date. A date with another year is part of
 // the theme ("the vote for independence on July 2, 1776"), not the contest's schedule.
 const hasScheduleDate = (sentence, contestYear) => SCHEDULE_WORD_PATTERN.test(sentence)
   && Array.from(sentence.matchAll(DATE_PATTERN)).some(
-    ([, year]) => !year || !contestYear || year === contestYear,
+    ([date, year]) => !LOWERCASE_MAY_PATTERN.test(date)
+      && (!year || !contestYear || year === contestYear),
   );
 
 /**
