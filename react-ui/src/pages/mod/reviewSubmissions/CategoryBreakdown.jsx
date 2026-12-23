@@ -54,10 +54,11 @@ function CategoryBreakdown({ approvedCategoryCounts, categories }) {
         </Typography>
         <Button
           className={classes.copyButton}
-          color="primary"
+          color="secondary"
           onClick={copyBreakdown}
           size="small"
           startIcon={<FileCopyIcon />}
+          variant="contained"
         >
           Copy for Reddit
         </Button>

@@ -67,7 +67,13 @@ function PromptField({
             {showRulesLink && <ContestRulesLink />}
           </Paper>
           {dates.length > 0 && (
-            <Button size="small" onClick={copyDates} sx={{ mt: 1 }}>
+            <Button
+              variant="contained"
+              color="secondary"
+              size="small"
+              onClick={copyDates}
+              sx={{ mt: 1 }}
+            >
               Copy dates for Reddit
             </Button>
           )}

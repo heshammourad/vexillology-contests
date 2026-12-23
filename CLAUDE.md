@@ -54,6 +54,7 @@ Hesham's review rules (from PR #569), for every change, whoever writes it. ESLin
 4. **Small PRs**, so that reviews stay easy to handle. The goal is an easy review, not a line count, so the sizes here are guidelines. They count changed lines of code, not docs: leave out Markdown files, lockfiles and `server/db/schema.sql`. Under about 400 is generally fine. Over 400 is fine when the PR is one logical unit, or when no split would make it easier to review. From about 600, split it unless splitting would be too cumbersome. A split is a GitHub stack of PRs, each based on the one before, typically backend first and frontend second, and never leaves a PR broken on its own.
 5. **Names say what the thing is.** A `now` parameter is always the current time, and a function that returns only uncertified contests isn't `getAllContests`. When a change alters what something does, rename it in the same change.
 6. **No new `eslint-disable` comments.** Fix the code instead. If a disable is unavoidable, make it line-level with a comment saying why. Don't remove existing disables before the Next.js migration.
+7. **Plain buttons only beside a solid one** (added in PR #631). A text button with no background is easy to miss, so use one only next to a solid button, such as Cancel beside Save. A secondary button that stands alone is solid in the theme's secondary color: `variant="contained" color="secondary"`.
 
 ## Environment configuration
 
