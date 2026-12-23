@@ -262,11 +262,14 @@ function ContestForm() {
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
+                  gap: 2,
+                  mb: 1,
                 }}
               >
                 <Typography variant="h6">Schedule</Typography>
                 <Button
+                  variant="contained"
+                  color="secondary"
                   size="small"
                   onClick={() => setApplyDefaultSchedule(true)}
                   disabled={!canResetSchedule}
