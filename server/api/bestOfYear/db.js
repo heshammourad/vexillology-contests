@@ -67,6 +67,23 @@ exports.getCandidates = async (contestId) => db.select(
 );
 
 /**
+ * Retrieves the given contest's entries that aren't Best of Year candidates (any more), which
+ * happens if results change after the contest was seeded.
+ *
+ * @param {string} contestId
+ * @returns {Promise<Array<{ entryId: string, entryName: string, user: string }>>}
+ */
+exports.getNonCandidateEntries = async (contestId) => db.select(
+  `SELECT ce.entry_id, e.name AS entry_name, e."user"
+   FROM contest_entries ce
+   JOIN entries e ON e.id = ce.entry_id
+   WHERE ce.contest_id = $1
+     AND NOT EXISTS (SELECT 1 FROM best_of_year b WHERE b.entry_id = ce.entry_id)
+   ORDER BY e.name`,
+  [contestId],
+);
+
+/**
  * Retrieves the months of the given year that have no regular contest, counting only contests
  * visible at this environment's contest level. Best of Year needs one for every month.
  *
@@ -119,6 +136,7 @@ exports.getContestWithEntryCount = async (id) => db.select(
      c.prompt,
      c.vote_start,
      c.vote_end,
+     c.results_certified,
      (SELECT COUNT(*)::int FROM contest_entries ce WHERE ce.contest_id = c.id) AS entry_count
    FROM contests c
    WHERE c.id = $1`,
@@ -156,3 +174,22 @@ exports.createBestOfYearContest = async ({
   }
   return rowCount;
 });
+
+/**
+ * Saves a moderator's edit to the Best of Year contest, unless its results are certified.
+ *
+ * @param {Object} contest
+ * @returns {Promise<boolean>} Whether the contest was updated.
+ */
+exports.updateBestOfYearContest = async ({
+  id, prompt, voteStart, voteEnd,
+}) => {
+  const updated = await db.any(
+    `UPDATE contests
+     SET prompt = $2, vote_start = $3, vote_end = $4
+     WHERE id = $1 AND year_end = true AND results_certified = false
+     RETURNING id`,
+    [id, prompt, voteStart, voteEnd],
+  );
+  return updated.length > 0;
+};

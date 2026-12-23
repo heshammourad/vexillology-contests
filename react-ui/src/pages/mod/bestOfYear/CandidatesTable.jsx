@@ -26,9 +26,9 @@ const getQualification = (isTopThree, isTopContestantBest) => {
 
 /**
  * This year's Best of Year candidates, in contest month order, with each flag and how it
- * qualified. Once the contest is started, `showInContest` adds whether each one is in it.
+ * qualified.
  */
-function CandidatesTable({ candidates, showInContest }) {
+function CandidatesTable({ candidates }) {
   if (!candidates.length) {
     return (
       <Typography color="text.secondary">
@@ -48,7 +48,6 @@ function CandidatesTable({ candidates, showInContest }) {
             <TableCell>Contest</TableCell>
             <TableCell>Qualified by</TableCell>
             <TableCell align="right">Average</TableCell>
-            {showInContest && <TableCell>In contest</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -61,7 +60,6 @@ function CandidatesTable({ candidates, showInContest }) {
               entryId,
               entryName,
               imagePath,
-              inContest,
               isTopContestantBest,
               isTopThree,
               user,
@@ -83,9 +81,6 @@ function CandidatesTable({ candidates, showInContest }) {
                   {getQualification(isTopThree, isTopContestantBest)}
                 </TableCell>
                 <TableCell align="right">{average}</TableCell>
-                {showInContest && (
-                  <TableCell>{inContest ? 'Yes' : 'No'}</TableCell>
-                )}
               </TableRow>
             ),
           )}
@@ -105,13 +100,11 @@ CandidatesTable.propTypes = {
       entryId: PropTypes.string.isRequired,
       entryName: PropTypes.string,
       imagePath: PropTypes.string.isRequired,
-      inContest: PropTypes.bool,
       isTopContestantBest: PropTypes.bool,
       isTopThree: PropTypes.bool,
       user: PropTypes.string,
     }),
   ).isRequired,
-  showInContest: PropTypes.bool.isRequired,
 };
 
 export default CandidatesTable;

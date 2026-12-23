@@ -2,22 +2,31 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 
 import { ProtectedRoute } from '../../../components';
 import useSwrModBestOfYear from '../../../data/useSwrModBestOfYear';
 
+import BestOfYearForm from './BestOfYearForm';
 import CandidatesTable from './CandidatesTable';
-import StartForm from './StartForm';
+import EntryMismatchAlert from './EntryMismatchAlert';
 import StartedContest from './StartedContest';
 
 /**
  * Previews this year's Best of Year candidates and starts the year-end contest
- * (/mod/bestOfYear). Once started, it's read-only.
+ * (/mod/bestOfYear). Once started, its prompt and vote times can be edited until it's certified.
  */
 function BestOfYear() {
-  const { data, error, isLoading } = useSwrModBestOfYear();
   const {
-    candidates = [], contest, defaults, year,
+    data, error, isLoading, isValidating,
+  } = useSwrModBestOfYear();
+  const [isEditing, setIsEditing] = useState(false);
+  const {
+    candidates = [],
+    contest,
+    defaults,
+    nonCandidateEntries = [],
+    year,
   } = data;
 
   const renderBody = () => {
@@ -29,11 +38,28 @@ function BestOfYear() {
     }
     return (
       <>
-        {contest ? <StartedContest contest={contest} /> : <StartForm />}
+        {contest && !isEditing ? (
+          <StartedContest
+            contest={contest}
+            isRefreshing={isValidating}
+            onEdit={() => setIsEditing(true)}
+          />
+        ) : (
+          <BestOfYearForm
+            contest={contest}
+            onClose={() => setIsEditing(false)}
+          />
+        )}
         <Typography component="h2" variant="h6" gutterBottom>
           {`Candidates (${candidates.length})`}
         </Typography>
-        <CandidatesTable candidates={candidates} showInContest={!!contest} />
+        {contest && (
+          <EntryMismatchAlert
+            candidates={candidates}
+            nonCandidateEntries={nonCandidateEntries}
+          />
+        )}
+        <CandidatesTable candidates={candidates} />
       </>
     );
   };

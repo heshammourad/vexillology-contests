@@ -1,6 +1,6 @@
 /**
- * @file The moderator Best of Year page: previews the year's candidates and starts the
- * year-end contest, seeded from the best_of_year view. The page owns year-end contests, which
+ * @file The moderator Best of Year page: previews the year's candidates, and starts and edits
+ * the year-end contest, seeded from the best_of_year view. The page owns year-end contests, which
  * Manage Contests (../modContests) leaves out.
  */
 
@@ -21,7 +21,9 @@ const {
   getContestWithEntryCount,
   getCurrentYear,
   getMonthsWithoutContest,
+  getNonCandidateEntries,
   getUncertifiedContestsForYear,
+  updateBestOfYearContest,
 } = require('./db');
 
 const logger = createLogger('API/MOD_BEST_OF_YEAR');
@@ -32,7 +34,7 @@ const UNIQUE_VIOLATION = '23505';
 const getAlreadyStartedError = (name) => `"${name}" has already been started.`;
 
 /**
- * Loads what both endpoints check against: the year's defaults, its contest if it's been
+ * Loads what every endpoint checks against: the year's defaults, its contest if it's been
  * started, the months still without a regular contest, the regular contests still awaiting
  * certification, and the neighbouring contests the vote window has to fit between.
  */
@@ -70,35 +72,62 @@ const getState = async () => {
   };
 };
 
+// Whether a contest's voting has opened, even if it's closed since. False if there's no contest.
+const hasVotingOpened = (contest) => {
+  const savedVoteStart = contest?.voteStart;
+  return !!savedVoteStart && isBefore(savedVoteStart, new Date());
+};
+
+// Leaving the vote start out of a request opens voting immediately. If voting has already
+// opened, that keeps the saved start rather than moving it.
+const getVoteStartOrNow = ({ voteStart }, contest) => {
+  if (voteStart) {
+    return new Date(voteStart);
+  }
+  return hasVotingOpened(contest) ? contest.voteStart : new Date();
+};
+
 /**
- * Validates a start request's prompt and vote window.
+ * Validates a start or edit request's prompt and vote window. A vote start in the past is
+ * fine, and opens voting immediately, but voting that hasn't opened yet can't already be over.
  *
  * @returns {string|null} An error message, or null if the body is valid.
  */
 const getBodyError = (
   { prompt, voteStart, voteEnd },
-  { previousContest, nextContest },
+  { contest, previousContest, nextContest },
 ) => {
   if (typeof prompt !== 'string' || !prompt.trim()) {
     return 'Prompt is required.';
   }
-  if (!voteStart || !voteEnd) {
-    return 'Vote start and end times are required.';
+  if (!voteEnd) {
+    return 'Vote end time is required.';
   }
   const scheduleError = getScheduleOrderError({ voteStart, voteEnd });
   if (scheduleError) {
     return scheduleError;
   }
-  if (isBefore(new Date(voteStart), new Date())) {
-    return 'Vote start cannot be in the past.';
+  if (!hasVotingOpened(contest) && isBefore(new Date(voteEnd), new Date())) {
+    return 'Vote end cannot be in the past.';
   }
-  if (
-    previousContest
-    && isBefore(new Date(voteStart), previousContest.voteEnd)
-  ) {
+  if (previousContest && isBefore(voteStart, previousContest.voteEnd)) {
     return `Vote start can't be before "${previousContest.name}"'s voting window ends.`;
   }
   return getNextContestOverlapError(voteEnd, nextContest);
+};
+
+/**
+ * Validates a start or edit request's body and picks out the fields to save.
+ *
+ * @returns {{ error: string }|{ fields: Object }}
+ */
+const parseBody = (body, state) => {
+  const { prompt, voteEnd } = body;
+  const voteStart = getVoteStartOrNow(body, state.contest);
+  const error = getBodyError({ prompt, voteStart, voteEnd }, state);
+  return error
+    ? { error }
+    : { fields: { prompt: prompt.trim(), voteStart, voteEnd } };
 };
 
 /**
@@ -132,8 +161,11 @@ exports.get = async (req, res) => {
       previousContest,
       nextContest,
     } = await getState();
-    const candidates = await getCandidates(defaults.id);
-    if (!candidates) {
+    const [candidates, nonCandidateEntries] = await Promise.all([
+      getCandidates(defaults.id),
+      getNonCandidateEntries(defaults.id),
+    ]);
+    if (!candidates || !nonCandidateEntries) {
       throw new Error('Failed to load candidates');
     }
     res.send({
@@ -144,6 +176,7 @@ exports.get = async (req, res) => {
         ...candidate,
         imagePath: generateImagePath(candidate.entryId),
       })),
+      nonCandidateEntries,
       monthsWithoutContest,
       uncertifiedContests,
       previousContestName: previousContest?.name || null,
@@ -157,6 +190,10 @@ exports.get = async (req, res) => {
   }
 };
 
+/**
+ * Starts the year's Best of Year contest, seeded with the current candidates. Refused if it's
+ * already been started, or until every month has a certified contest.
+ */
 exports.post = async ({ body }, res) => {
   logger.debug(`Posting /mod/bestOfYear with body: ${JSON.stringify(body)}`);
   let defaults;
@@ -168,7 +205,8 @@ exports.post = async ({ body }, res) => {
       res.status(400).send(getAlreadyStartedError(contest.name));
       return;
     }
-    const error = getYearNotReadyError(state) || getBodyError(body, state);
+    const { error: bodyError, fields } = parseBody(body, state);
+    const error = getYearNotReadyError(state) || bodyError;
     if (error) {
       res.status(400).send(error);
       return;
@@ -176,9 +214,7 @@ exports.post = async ({ body }, res) => {
 
     const entryCount = await createBestOfYearContest({
       ...defaults,
-      prompt: body.prompt.trim(),
-      voteStart: body.voteStart,
-      voteEnd: body.voteEnd,
+      ...fields,
     });
     logger.info(
       `Started '${defaults.name}' (${defaults.id}) with ${entryCount} entries`,
@@ -196,5 +232,43 @@ exports.post = async ({ body }, res) => {
     }
     logger.error(`Error posting /mod/bestOfYear: ${err.message || err}`);
     res.status(500).send('Failed to start the contest');
+  }
+};
+
+/**
+ * Edits the started contest's prompt and vote times. Refused once its results are certified.
+ */
+exports.put = async ({ body }, res) => {
+  logger.debug(`Putting /mod/bestOfYear with body: ${JSON.stringify(body)}`);
+  try {
+    const state = await getState();
+    const { contest, defaults } = state;
+    if (!contest) {
+      res.status(404).send(`"${defaults.name}" hasn't been started yet.`);
+      return;
+    }
+    const { error, fields } = parseBody(body, state);
+    if (error) {
+      res.status(400).send(error);
+      return;
+    }
+
+    const updated = await updateBestOfYearContest({
+      id: contest.id,
+      ...fields,
+    });
+    if (!updated) {
+      res
+        .status(400)
+        .send(
+          'Contest results have already been certified and can no longer be edited',
+        );
+      return;
+    }
+    logger.info(`Updated '${contest.name}' (${contest.id})`);
+    res.send({ id: contest.id });
+  } catch (err) {
+    logger.error(`Error putting /mod/bestOfYear: ${err.message || err}`);
+    res.status(500).send('Failed to update the contest');
   }
 };

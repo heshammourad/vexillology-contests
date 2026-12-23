@@ -133,10 +133,8 @@ if (!IS_DEV && cluster.isMaster) {
   modRouter
     .route('/bestOfYear')
     .get(bestOfYear.get)
-    .post(
-      checkRequiredFields('prompt', 'voteStart', 'voteEnd'),
-      bestOfYear.post,
-    );
+    .post(checkRequiredFields('prompt', 'voteEnd'), bestOfYear.post)
+    .put(checkRequiredFields('prompt', 'voteEnd'), bestOfYear.put);
   modRouter
     .route('/contests')
     .get(modContests.getUncertified)
