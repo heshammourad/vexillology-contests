@@ -76,6 +76,8 @@ export const getScheduleHint = (field, value) => {
     return null;
   }
   const closes = CLOSING_FIELDS.includes(field);
+  // Worded separately from contestDates.js on purpose: a moderator needs to see which day a
+  // midnight boundary falls on, while entrants need a clock time to submit by.
   if (isEasternMidnight(date)) {
     return closes
       ? `Closes at the end of ${formatEasternDay(subMinutes(date, 1))} (ET).`
