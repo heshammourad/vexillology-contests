@@ -75,6 +75,7 @@ const getState = async () => {
 const getVoteStart = ({ voteStart }) => (voteStart ? new Date(voteStart) : new Date());
 
 // The form's times are to the minute, so a saved start with seconds still counts as unchanged.
+// There's no contest yet when starting one, so any vote start is a change.
 const isVoteStartChanged = (voteStart, contest) => {
   const savedVoteStart = contest?.voteStart;
   return !savedVoteStart || !isSameMinute(voteStart, savedVoteStart);
@@ -110,6 +111,20 @@ const getBodyError = (
     return `Vote start can't be before "${previousContest.name}"'s voting window ends.`;
   }
   return getNextContestOverlapError(voteEnd, nextContest);
+};
+
+/**
+ * Validates a start or edit request's body and picks out the fields to save.
+ *
+ * @returns {{ error: string }|{ fields: Object }}
+ */
+const parseBody = (body, state) => {
+  const { prompt, voteEnd } = body;
+  const voteStart = getVoteStart(body);
+  const error = getBodyError({ prompt, voteStart, voteEnd }, state);
+  return error
+    ? { error }
+    : { fields: { prompt: prompt.trim(), voteStart, voteEnd } };
 };
 
 /**
@@ -179,8 +194,8 @@ exports.post = async ({ body }, res) => {
       res.status(400).send(getAlreadyStartedError(contest.name));
       return;
     }
-    const voteStart = getVoteStart(body);
-    const error = getYearNotReadyError(state) || getBodyError({ ...body, voteStart }, state);
+    const { error: bodyError, fields } = parseBody(body, state);
+    const error = getYearNotReadyError(state) || bodyError;
     if (error) {
       res.status(400).send(error);
       return;
@@ -188,9 +203,7 @@ exports.post = async ({ body }, res) => {
 
     const entryCount = await createBestOfYearContest({
       ...defaults,
-      prompt: body.prompt.trim(),
-      voteStart,
-      voteEnd: body.voteEnd,
+      ...fields,
     });
     logger.info(
       `Started '${defaults.name}' (${defaults.id}) with ${entryCount} entries`,
@@ -220,8 +233,7 @@ exports.put = async ({ body }, res) => {
       res.status(404).send(`"${defaults.name}" hasn't been started yet.`);
       return;
     }
-    const voteStart = getVoteStart(body);
-    const error = getBodyError({ ...body, voteStart }, state);
+    const { error, fields } = parseBody(body, state);
     if (error) {
       res.status(400).send(error);
       return;
@@ -229,9 +241,7 @@ exports.put = async ({ body }, res) => {
 
     const updated = await updateBestOfYearContest({
       id: contest.id,
-      prompt: body.prompt.trim(),
-      voteStart,
-      voteEnd: body.voteEnd,
+      ...fields,
     });
     if (!updated) {
       res
