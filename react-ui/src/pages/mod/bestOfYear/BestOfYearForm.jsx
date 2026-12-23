@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 import differenceInMinutes from 'date-fns/differenceInMinutes';
 import isBefore from 'date-fns/isBefore';
 import isFuture from 'date-fns/isFuture';
+import startOfMinute from 'date-fns/startOfMinute';
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
@@ -82,7 +83,7 @@ function BestOfYearForm({ contest, onClose }) {
     !opensNow
     && voteStart !== savedVoteStart
     && voteDates.voteStart
-    && isBefore(voteDates.voteStart, new Date())
+    && isBefore(voteDates.voteStart, startOfMinute(new Date()))
   ) {
     voteErrors.voteStart = "Can't be in the past.";
   }

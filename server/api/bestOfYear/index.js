@@ -4,7 +4,7 @@
  * Manage Contests (../modContests) leaves out.
  */
 
-const { isBefore, isSameMinute } = require('date-fns');
+const { isBefore, isSameMinute, startOfMinute } = require('date-fns');
 
 const {
   getBestOfYearDefaults,
@@ -75,14 +75,14 @@ const getState = async () => {
 const getVoteStart = ({ voteStart }) => (voteStart ? new Date(voteStart) : new Date());
 
 // The form's times are to the minute, so a saved start with seconds still counts as unchanged.
-const isNewVoteStart = (voteStart, contest) => {
+const isVoteStartChanged = (voteStart, contest) => {
   const savedVoteStart = contest?.voteStart;
   return !savedVoteStart || !isSameMinute(voteStart, savedVoteStart);
 };
 
 /**
  * Validates a start or edit request's prompt and vote window. A new vote start can't be in
- * the past, but an edit can keep the one the contest already has.
+ * the past, to the minute, but an edit can keep the one the contest already has.
  *
  * @returns {string|null} An error message, or null if the body is valid.
  */
@@ -101,9 +101,8 @@ const getBodyError = (
     return scheduleError;
   }
   if (
-    isNewVoteStart(voteStart, contest)
-    && isBefore(voteStart, new Date())
-    && !isSameMinute(voteStart, new Date())
+    isVoteStartChanged(voteStart, contest)
+    && isBefore(voteStart, startOfMinute(new Date()))
   ) {
     return 'Vote start cannot be in the past.';
   }
