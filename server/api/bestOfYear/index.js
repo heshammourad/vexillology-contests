@@ -4,7 +4,7 @@
  * Manage Contests (../modContests) leaves out.
  */
 
-const { isBefore, isSameMinute, startOfMinute } = require('date-fns');
+const { isBefore } = require('date-fns');
 
 const {
   getBestOfYearDefaults,
@@ -72,27 +72,24 @@ const getState = async () => {
   };
 };
 
+// Whether a contest's voting has opened, even if it's closed since. False if there's no contest.
+const hasVotingOpened = (contest) => {
+  const savedVoteStart = contest?.voteStart;
+  return !!savedVoteStart && isBefore(savedVoteStart, new Date());
+};
+
 // Leaving the vote start out of a request opens voting immediately. If voting has already
 // opened, that keeps the saved start rather than moving it.
 const getVoteStartOrNow = ({ voteStart }, contest) => {
   if (voteStart) {
     return new Date(voteStart);
   }
-  const now = new Date();
-  const savedVoteStart = contest?.voteStart;
-  return savedVoteStart && isBefore(savedVoteStart, now) ? savedVoteStart : now;
-};
-
-// The form's times are to the minute, so a saved start with seconds still counts as unchanged.
-// There's no contest yet when starting one, so any vote start is a change.
-const isVoteStartChanged = (voteStart, contest) => {
-  const savedVoteStart = contest?.voteStart;
-  return !savedVoteStart || !isSameMinute(voteStart, savedVoteStart);
+  return hasVotingOpened(contest) ? contest.voteStart : new Date();
 };
 
 /**
- * Validates a start or edit request's prompt and vote window. A new vote start can't be in
- * the past, to the minute, but an edit can keep the one the contest already has.
+ * Validates a start or edit request's prompt and vote window. A vote start in the past is
+ * fine, and opens voting immediately, but voting that hasn't opened yet can't already be over.
  *
  * @returns {string|null} An error message, or null if the body is valid.
  */
@@ -110,11 +107,8 @@ const getBodyError = (
   if (scheduleError) {
     return scheduleError;
   }
-  if (
-    isVoteStartChanged(voteStart, contest)
-    && isBefore(voteStart, startOfMinute(new Date()))
-  ) {
-    return 'Vote start cannot be in the past.';
+  if (!hasVotingOpened(contest) && isBefore(new Date(voteEnd), new Date())) {
+    return 'Vote end cannot be in the past.';
   }
   if (previousContest && isBefore(voteStart, previousContest.voteEnd)) {
     return `Vote start can't be before "${previousContest.name}"'s voting window ends.`;
