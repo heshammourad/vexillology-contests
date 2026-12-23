@@ -52,6 +52,8 @@ function Submission() {
       prompt,
       submissionEnd,
       submissions = [],
+      voteEnd,
+      voteStart,
     },
     // error,
     isLoading,
@@ -105,7 +107,10 @@ function Submission() {
                 <SubmissionTabs {...{ handleTabChange, selectedTab }} />
 
                 <TabPanel currentTab={selectedTab} index={0}>
-                  <SubmissionPrompt prompt={prompt} />
+                  <SubmissionPrompt
+                    prompt={prompt}
+                    schedule={{ submissionEnd, voteEnd, voteStart }}
+                  />
                 </TabPanel>
                 <TabPanel currentTab={selectedTab} index={1}>
                   <SubmissionForm

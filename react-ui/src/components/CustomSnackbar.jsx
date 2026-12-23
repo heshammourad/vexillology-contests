@@ -18,6 +18,9 @@ const TYPES = {
   [snackbarTypes.COPY_CATEGORY_BREAKDOWN_ERROR]:
     'Unable to copy to clipboard. Please copy the list manually.',
   [snackbarTypes.COPY_CATEGORY_BREAKDOWN_SUCCESS]: 'Category breakdown copied',
+  [snackbarTypes.COPY_CONTEST_DATES_ERROR]:
+    'Unable to copy to clipboard. Please copy the dates manually.',
+  [snackbarTypes.COPY_CONTEST_DATES_SUCCESS]: 'Contest dates copied',
   [snackbarTypes.REVIEW_SUBMISSION_ERROR]:
     'Error updating submission. Please try again later.',
   [snackbarTypes.REVIEW_SUBMISSION_SUCCESS]: 'Submission updated',

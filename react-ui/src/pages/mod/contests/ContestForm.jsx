@@ -9,6 +9,7 @@ import isFuture from 'date-fns/isFuture';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { toDatetimeLocalValue, toIsoString } from '../../../common/dateUtils';
 import useFormState from '../../../common/useFormState';
 import { ProtectedRoute, SpinnerButton } from '../../../components';
 import { postData, putDataWithResponse } from '../../../data/api';
@@ -25,12 +26,10 @@ import {
   getContestDate,
   getCurrentMonth,
   getDefaultMonth,
-  getDuplicateLinkWarnings,
+  getDuplicateContentWarnings,
   getMonthLabel,
   getPastMonthError,
   getScheduleErrors,
-  toDatetimeLocalValue,
-  toIsoString,
 } from './contestFormUtils';
 
 const FIELDS = ['name', 'month', 'prompt', ...Object.keys(SCHEDULE_FIELDS)];
@@ -64,7 +63,7 @@ function ContestForm() {
   // dialog's text doesn't go blank during its close animation.
   const [pendingMonth, setPendingMonth] = useState(null);
   const [monthDialogOpen, setMonthDialogOpen] = useState(false);
-  const [confirmingDuplicateLinks, setConfirmingDuplicateLinks] = useState(false);
+  const [confirmingDuplicateContent, setConfirmingDuplicateContent] = useState(false);
   const [status, setStatus] = useState(null);
 
   const { data: monthSchedule } = useSwrModContestSchedule(values.month, id);
@@ -111,6 +110,10 @@ function ContestForm() {
   const savedSubmissionStart = contest.submissionStart;
   const submissionsOpened = !!savedSubmissionStart && !isFuture(new Date(savedSubmissionStart));
   const scheduleErrors = getScheduleErrors(values, monthSchedule);
+  const canResetSchedule = !!monthSchedule.submissionStart
+    && Object.keys(SCHEDULE_FIELDS).some(
+      (field) => values[field] !== toDatetimeLocalValue(monthSchedule[field]),
+    );
   // Only a move to another month has to be current or upcoming, so a contest awaiting
   // certification after its month ends can still be fixed.
   const monthChanged = values.month !== contest.date?.slice(0, 7);
@@ -119,7 +122,10 @@ function ContestForm() {
     ? `A contest already exists for this month: "${sameMonthContestName}".`
     : null;
   const monthError = (monthChanged && getPastMonthError(values.month)) || sameMonthError;
-  const duplicateLinkWarnings = getDuplicateLinkWarnings(values.prompt);
+  const duplicateContentWarnings = getDuplicateContentWarnings(
+    values.prompt,
+    values.month,
+  );
 
   const handleMonthChange = (month) => {
     if (month && month !== values.month) {
@@ -176,8 +182,8 @@ function ContestForm() {
       setStatus({ severity: 'error', text: submitError });
       return;
     }
-    if (duplicateLinkWarnings.length) {
-      setConfirmingDuplicateLinks(true);
+    if (duplicateContentWarnings.length) {
+      setConfirmingDuplicateContent(true);
       return;
     }
     saveContest();
@@ -243,7 +249,8 @@ function ContestForm() {
             />
 
             <PromptField
-              duplicateLinkWarnings={duplicateLinkWarnings}
+              duplicateContentWarnings={duplicateContentWarnings}
+              schedule={values}
               value={values.prompt}
               onChange={(value) => setValue('prompt', value)}
             />
@@ -251,7 +258,25 @@ function ContestForm() {
             <CategoriesField categories={categories} onChange={setCategories} />
 
             <Box>
-              <Typography variant="h6">Schedule</Typography>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  mb: 1,
+                }}
+              >
+                <Typography variant="h6">Schedule</Typography>
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  size="small"
+                  onClick={() => setApplyDefaultSchedule(true)}
+                  disabled={!canResetSchedule}
+                >
+                  Reset to Default
+                </Button>
+              </Box>
               <Typography variant="caption" color="text.secondary">
                 A new month fills in the standard schedule (midnight
                 America/New_York). Times are shown in your local time zone.
@@ -287,22 +312,22 @@ function ContestForm() {
       </Box>
 
       <ConfirmDialog
-        open={confirmingDuplicateLinks}
-        title="Prompt may show duplicate links"
+        open={confirmingDuplicateContent}
+        title="Prompt may repeat what the page shows"
         cancelLabel="Go Back"
         confirmLabel="Save Anyway"
-        onCancel={() => setConfirmingDuplicateLinks(false)}
+        onCancel={() => setConfirmingDuplicateContent(false)}
         onConfirm={() => {
-          setConfirmingDuplicateLinks(false);
+          setConfirmingDuplicateContent(false);
           saveContest();
         }}
       >
         <Typography variant="body2">
-          {`This prompt appears to contain ${duplicateLinkWarnings.join(
+          {`This prompt appears to contain ${duplicateContentWarnings.join(
             ' and ',
           )}. `}
-          The submission page already shows these, so they&apos;ll appear twice
-          if left in the prompt. Save anyway?
+          The submission page already shows this below the prompt, so it&apos;ll
+          appear twice if left in. Save anyway?
         </Typography>
       </ConfirmDialog>
 
